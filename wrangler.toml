@@ -12,7 +12,7 @@ binding = "ASSETS"
 [[d1_databases]]
 binding = "DB"
 database_name = "suiyue-blog-db"
-database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+database_id = "5e3aafbe-add1-4f3e-b82e-48187eb4cfbe"
 migrations_dir = "migrations"
 
 # R2 原生存储桶绑定：专用于 Worker 内部轻量读写（Cron 定时备份 JSON、导航 _favicons/ 图标转存）
