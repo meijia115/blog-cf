@@ -1,0 +1,32 @@
+name = "suiyue-blog"
+main = "src/index.ts"
+compatibility_date = "2024-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+# 静态资源托管（public/ 下的 CSS、JS、图标与图片由 Cloudflare 边缘节点直出，不消耗 Worker 计算时长）
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+# D1 数据库绑定：请在 Cloudflare 控制台创建 D1 数据库后，将下方的 database_id 替换为你自己的 ID
+[[d1_databases]]
+binding = "DB"
+database_name = "suiyue-blog-db"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+migrations_dir = "migrations"
+
+# R2 原生存储桶绑定：专用于 Worker 内部轻量读写（Cron 定时备份 JSON、导航 _favicons/ 图标转存）
+# 说明：相册与网盘的浏览器直传/8MB 分片直传在后台存储空间里配置 S3 兼容驱动（填入 R2 的 S3 API 凭证）
+[[r2_buckets]]
+binding = "R2"
+bucket_name = "suiyue-blog-r2"
+
+# 定时任务（阶段 6 接入定时 D1 全库 JSON 备份至 R2）
+[triggers]
+crons = ["0 19 * * *"]
+
+# 公开可配置变量（敏感项请勿写在这里，在 Cloudflare 控制台「变量和机密」中以 Secret 方式配置）
+[vars]
+# 外置字体目录基础地址（不带末尾斜杠），例如 "https://fonts.你的域名.com"
+# 留空时页面自动优雅降级为系统宋体，零报错；请勿填入 *.r2.dev 域名
+FONT_BASE_URL = ""

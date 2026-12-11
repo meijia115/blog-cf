@@ -1,0 +1,126 @@
+/* ============================================================================
+   Layer 3: Shared Components（印章、按钮、页面抬头、水印、标签、空状态、Toast）
+   全部使用 01-tokens.css 令牌变量，零硬编码色值
+   ============================================================================ */
+
+/* 主人印信按钮 */
+.seal-btn {
+  width: 2rem; height: 2rem; border: 2px solid var(--seal);
+  background: var(--seal-tint); color: var(--seal);
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-serif); font-size: 0.75rem; font-weight: 700;
+  border-radius: var(--radius-sm); cursor: pointer;
+  transition: all var(--transition-base); user-select: none; box-shadow: var(--shadow-sm);
+}
+.seal-btn:hover { background: var(--seal); color: var(--paper-white); }
+.seal-btn.mobile-seal-btn { width: 2.25rem; height: 2.25rem; border-width: 1px; }
+body.is-admin .seal-btn:not(.seal-btn-return) {
+  background: var(--accent-color); color: var(--paper-card);
+  border-color: var(--accent-color); box-shadow: 0 2px 6px rgba(139, 58, 58, 0.35);
+}
+body.is-admin .seal-btn:not(.seal-btn-return):hover {
+  background: var(--accent-hover); border-color: var(--accent-hover);
+}
+
+/* 统一按钮体系 */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 7px 18px; border-radius: var(--radius-md);
+  font-weight: 600; font-size: 0.85rem; cursor: pointer;
+  transition: all var(--transition-base); border: 1px solid transparent;
+  text-decoration: none; white-space: nowrap; outline: none;
+  font-family: var(--font-serif); line-height: 1.4;
+}
+.btn:focus-visible { box-shadow: 0 0 0 2px var(--focus-ring); }
+.btn-primary { background: var(--accent-color); color: var(--paper-white); border-color: var(--accent-color); }
+.btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+.btn-outline { background: transparent; border-color: var(--line-color); color: var(--text-muted); }
+.btn-outline:hover { border-color: var(--accent-color); color: var(--accent-color); }
+.btn-danger { background: transparent; border-color: var(--danger-border); color: var(--seal); }
+.btn-danger:hover { background: var(--seal); color: var(--paper-white); border-color: var(--seal); }
+.btn-sm { padding: 4px 10px; font-size: 0.78rem; }
+.btn-hero {
+  padding: 10px 24px; border: 2px solid var(--accent-color);
+  color: var(--accent-color); font-weight: 600;
+  background: transparent; border-radius: var(--radius-sm);
+}
+.btn-hero:hover { background: var(--accent-color); color: var(--paper-white); }
+
+/* 页面抬头与印章角标 */
+.page-header {
+  display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem;
+  border-bottom: 1px solid var(--line-color); padding-bottom: 1rem; margin-bottom: 1.5rem;
+}
+.page-header-home { margin-bottom: 2rem; }
+.page-header-title { min-width: 0; }
+.page-header-title h2 {
+  font-size: 1.875rem; font-weight: 700; color: var(--text-main);
+  letter-spacing: 0.05em; margin: 0 0 0.25rem; line-height: 1.25;
+}
+.page-header-title p {
+  font-size: 0.875rem; color: var(--accent-color); letter-spacing: 0.1em; margin: 0;
+}
+.page-header-seal { text-align: right; position: relative; flex-shrink: 0; }
+.page-header-seal .seal-bg-text {
+  font-size: 2.25rem; font-weight: 300; color: var(--seal-bg-ink);
+  position: absolute; top: -1.5rem; right: 3.1rem;
+  user-select: none; opacity: 0.55; z-index: 0;
+  letter-spacing: 0.04em; pointer-events: none;
+}
+.page-header-seal .seal-icon {
+  width: 2.5rem; height: 2.5rem; border: 2px solid var(--accent-color);
+  border-radius: var(--radius-sm); display: flex; align-items: center; justify-content: center;
+  font-size: 0.75rem; font-weight: 700; color: var(--accent-color);
+  opacity: 0.82; z-index: 1; position: relative; mix-blend-mode: multiply;
+}
+.page-header-seal .seal-icon.hero-seal-lg {
+  width: 3rem; height: 3rem; border-radius: var(--radius-lg); font-size: 1.05rem;
+}
+
+/* 独立大印章（404 / 加密锁页） */
+.hero-seal {
+  width: 3rem; height: 3rem; border: 2px solid var(--accent-color);
+  border-radius: var(--radius-lg); display: inline-flex; align-items: center; justify-content: center;
+  font-weight: 700; font-size: 1rem; color: var(--accent-color);
+  transform: rotate(12deg); mix-blend-mode: multiply; opacity: 0.8;
+}
+
+/* 水印装饰 */
+.watermark {
+  position: absolute; font-family: var(--font-calli); font-size: 8rem;
+  color: var(--watermark-red); pointer-events: none; user-select: none; z-index: 0; line-height: 1;
+}
+.watermark-tl { top: 40px; left: 60px; transform: rotate(-8deg); font-size: 6rem; }
+.watermark-br { bottom: 60px; right: 60px; transform: rotate(5deg); font-size: 5rem; color: var(--watermark-ink); }
+
+/* 标签与空状态 */
+.tag {
+  display: inline-block; padding: 2px 8px; border-radius: var(--radius-pill);
+  font-size: 0.72rem; font-family: var(--font-hand); white-space: nowrap;
+}
+.tag-red { background: var(--accent-tint); color: var(--accent-color); }
+.tag-green { background: var(--ok-tint); color: var(--state-ok); }
+.tag-gray { background: var(--gray-tint); color: var(--spine-link); }
+.tag-yellow { background: var(--seal-tag-tint); color: var(--seal); }
+
+.empty-state {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 4rem 2rem; color: var(--text-empty); text-align: center;
+}
+
+/* 全局 Toast 轻提示 */
+.toast {
+  position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%);
+  background: var(--spine-color); color: var(--spine-toast-text);
+  padding: 10px 22px; border-radius: var(--radius-lg);
+  font-family: var(--font-hand); font-size: 0.85rem; z-index: 10000;
+  opacity: 0; pointer-events: none; transition: opacity var(--transition-slow);
+  box-shadow: var(--shadow-lg); max-width: min(90vw, 420px); text-align: center;
+}
+.toast.show { opacity: 1; }
+
+/* 核心动效：弹窗入场 */
+@keyframes modal-in {
+  from { opacity: 0; transform: translateY(-10px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}

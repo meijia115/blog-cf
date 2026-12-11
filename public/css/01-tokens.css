@@ -1,0 +1,95 @@
+/* ============================================================================
+   Layer 1: Design Tokens（岁月博客唯一视觉令牌源）
+   所有颜色、字族、阴影、圆角、过渡时长统一在此定义，禁止在业务页面硬编码色值
+   ============================================================================ */
+
+:root {
+  /* 纸面与书桌 */
+  --bg-body: #cfc6b5;
+  --paper-color: #f7f1e3;
+  --paper-card: #fdfbf6;
+  --paper-soft: #faf6ec;
+  --paper-skeleton: #f2ebda;
+  --paper-cover-bg: #e8dfcc;
+  --paper-white: #ffffff;
+
+  /* 线装书脊 */
+  --spine-color: #2c2a29;
+  --spine-ink: #dcd3b2;
+  --spine-title: #e8e8e8;
+  --spine-mobile-title: #f1e9d2;
+  --spine-muted: #a8a8a8;
+  --spine-link: #888888;
+  --spine-en: #9c917b;
+  --spine-foot: #8c816c;
+  --spine-close: #b8ad94;
+  --spine-toast-text: #e0d8c8;
+  --spine-admin-link: #c89080;
+  --spine-admin-icon: #c08070;
+  --spine-admin-hover: #e0b0a0;
+
+  /* 正文墨色 */
+  --text-main: #2c2c2c;
+  --text-muted: #5d5d5d;
+  --text-hint: #787268;
+  --text-empty: #b0a89a;
+  --text-empty-hint: #c0b8a8;
+  --text-disabled: #cccccc;
+
+  /* 朱砂与印章 */
+  --accent-color: #8b3a3a;
+  --accent-hover: #a54444;
+  --accent-dark: #6a1b15;
+  --accent-warning: #c4493c;
+  --seal: #a93226;
+  --danger-border: #e0c0c0;
+  --gold: #bfa57d;
+
+  /* 线条、装饰与状态 */
+  --line-color: #dcd3b2;
+  --seal-bg-ink: #cfc6b4;
+  --scrollbar-thumb: #b0a68f;
+  --state-ok: #4a6b65;
+  --state-busy: #d4ac0d;
+  --state-danger: #c4493c;
+
+  /* 半透明叠加色 */
+  --focus-ring: rgba(139, 58, 58, 0.06);
+  --accent-tint: rgba(139, 58, 58, 0.08);
+  --seal-tint: rgba(169, 50, 38, 0.1);
+  --seal-tag-tint: rgba(169, 50, 38, 0.08);
+  --ok-tint: rgba(74, 107, 101, 0.08);
+  --gray-tint: rgba(0, 0, 0, 0.04);
+  --watermark-red: rgba(139, 58, 58, 0.04);
+  --watermark-ink: rgba(44, 42, 41, 0.04);
+  --spine-border-subtle: rgba(220, 211, 178, 0.12);
+  --spine-border-foot: rgba(220, 211, 178, 0.1);
+  --spine-border-mobile: rgba(255, 255, 255, 0.08);
+  --spine-divider: rgba(255, 255, 255, 0.2);
+  --spine-hover-bg: rgba(255, 255, 255, 0.05);
+  --spine-active-bg: rgba(32, 30, 30, 0.5);
+  --backdrop-dark: rgba(0, 0, 0, 0.6);
+
+  /* 阴影体系 */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --shadow-md: 0 4px 10px rgba(0, 0, 0, 0.1);
+  --shadow-lg: 0 12px 28px rgba(0, 0, 0, 0.12);
+  --shadow-xl: 0 20px 50px rgba(0, 0, 0, 0.2);
+  --shadow-gutter: inset 15px 0 20px -10px rgba(0, 0, 0, 0.1);
+  --shadow-spine: inset -5px 0 15px rgba(0, 0, 0, 0.3);
+
+  /* 三套中文字体（外置 R2 加载前优雅降级为系统宋体/楷体，零白屏） */
+  --font-serif: 'Noto Serif SC', 'Songti SC', 'STSong', 'SimSun', serif;
+  --font-calli: 'Ma Shan Zheng', 'STKaiti', 'KaiTi', cursive, serif;
+  --font-hand: 'LXGW WenKai Screen', 'Kaiti SC', 'STKaiti', 'KaiTi', serif;
+
+  /* 圆角与动效 */
+  --radius-sm: 2px;
+  --radius-md: 3px;
+  --radius-lg: 4px;
+  --radius-full: 50%;
+  --radius-pill: 12px;
+  --transition-fast: 0.15s;
+  --transition-base: 0.2s;
+  --transition-slow: 0.3s;
+}

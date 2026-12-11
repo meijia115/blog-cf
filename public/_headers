@@ -1,0 +1,14 @@
+# Cloudflare Workers Static Assets 静态资源强缓存策略
+# 站内所有模板引用均带 ?v=<版本号>，既避免国内访客重复下载，又确保发版后立即生效
+
+/icons/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/images/*
+  Cache-Control: public, max-age=2592000
+
+/css/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/js/*
+  Cache-Control: public, max-age=31536000, immutable
