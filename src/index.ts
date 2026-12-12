@@ -5,15 +5,19 @@ import { defaultSettings, loadSettings, normalizeFontBaseUrl } from './lib/setti
 import { resolveAuthMiddleware } from './lib/auth';
 import { renderSealSvg } from './lib/seal';
 import { homeRoute } from './routes/front/home';
+import { postsFrontRoute } from './routes/front/posts';
+import { archiveFrontRoute } from './routes/front/archive';
 import { adminRoute } from './routes/admin/index';
 import { authApiRoute } from './routes/api/auth';
 import { settingsApiRoute } from './routes/api/settings';
 import { storageApiRoute } from './routes/api/storage';
+import { postsAdminApiRoute, postsPublicApiRoute } from './routes/api/posts';
+import { aiApiRoute } from './routes/api/ai';
 import { renderNotFoundPage } from './views/front/not-found';
 
 const app = new Hono<AppEnv>();
 
-/** 1. 全局安全响应头中间件（零第三方 CDN；仅当启用 Turnstile 时动态放行 challenges.cloudflare.com） */
+/** 1. 全局安全响应头中间件（零第三方 CDN；按需动态放行 Turnstile 与 S3 浏览器直传 Origin） */
 app.use('*', async (c, next) => {
   const fontBaseUrl = normalizeFontBaseUrl(c.env.FONT_BASE_URL);
   c.set('fontBaseUrl', fontBaseUrl);
@@ -22,6 +26,7 @@ app.use('*', async (c, next) => {
   c.set('csrfToken', '');
   c.set('turnstileActive', false);
   c.set('turnstileSiteKey', '');
+  c.set('cspConnectOrigins', []);
 
   await next();
 
@@ -35,6 +40,9 @@ app.use('*', async (c, next) => {
   }
 
   const turnstileActive = c.get('turnstileActive');
+  const extraConnect = Array.from(
+    new Set((c.get('cspConnectOrigins') || []).filter((o) => /^https?:\/\/[^/\s;]+$/i.test(o)))
+  );
   const scriptSrc = turnstileActive
     ? "'self' https://challenges.cloudflare.com"
     : "'self'";
@@ -43,6 +51,7 @@ app.use('*', async (c, next) => {
     : "'self'";
   const styleSrc = fontOrigin ? `'self' ${fontOrigin}` : "'self'";
   const fontSrc = fontOrigin ? `'self' data: ${fontOrigin}` : "'self' data:";
+  const connectSrc = extraConnect.length > 0 ? `'self' ${extraConnect.join(' ')}` : "'self'";
 
   const csp = [
     "default-src 'self'",
@@ -50,7 +59,7 @@ app.use('*', async (c, next) => {
     `style-src ${styleSrc}`,
     `font-src ${fontSrc}`,
     "img-src 'self' data: blob: https:",
-    "connect-src 'self'",
+    `connect-src ${connectSrc}`,
     `frame-src ${frameSrc}`,
     "frame-ancestors 'self'",
     "base-uri 'self'",
@@ -117,8 +126,13 @@ app.get('/health', async (c) => {
 app.route('/api/auth', authApiRoute);
 app.route('/api/admin/settings', settingsApiRoute);
 app.route('/api/admin/storage', storageApiRoute);
+app.route('/api/admin/posts', postsAdminApiRoute);
+app.route('/api/admin/ai', aiApiRoute);
+app.route('/api', postsPublicApiRoute);
 app.route('/admin', adminRoute);
 app.route('/', homeRoute);
+app.route('/', postsFrontRoute);
+app.route('/', archiveFrontRoute);
 
 /** 7. 古风 404 兜底 */
 app.notFound((c) => {

@@ -150,7 +150,7 @@ export const DashboardPage: FC<DashboardPageProps> = ({ settings, adminUser, met
           <i class="ph ph-feather" aria-hidden="true" />
           <div>
             <div class="quick-title font-serif">提笔写新文</div>
-            <div class="quick-sub font-hand">记录此刻所思（阶段 3 开放）</div>
+            <div class="quick-sub font-hand">撰写新篇、分栏预览与 AI 助手</div>
           </div>
         </a>
         <a href="/admin/settings#storage" class="quick-action-card">
@@ -188,13 +188,15 @@ export const DashboardPage: FC<DashboardPageProps> = ({ settings, adminUser, met
             </a>
           </div>
           {metrics.recentPosts.length === 0 ? (
-            <div class="dash-empty font-hand">尚无文章记录，阶段 3 开放后即可提笔成章。</div>
+            <div class="dash-empty font-hand">尚无文章记录，点击上方「提笔写新文」开始创作。</div>
           ) : (
             <ul class="dash-list">
               {metrics.recentPosts.map((p) => (
                 <li class="dash-list-item">
                   <div class="dash-item-main">
-                    <span class="dash-item-title font-serif">{p.title}</span>
+                    <a href={`/admin/post-edit?id=${p.id}`} class="dash-item-title font-serif">
+                      {p.title}
+                    </a>
                     <span class="dash-item-meta font-hand">
                       {formatSiteDate(p.published_at, settings, false)}
                     </span>

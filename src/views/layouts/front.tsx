@@ -16,6 +16,7 @@ export interface FrontLayoutProps {
   turnstileActive?: boolean;
   turnstileSiteKey?: string;
   pageCss?: string;
+  pageJs?: string;
   description?: string;
   keywords?: string;
   noindex?: boolean;
@@ -33,6 +34,7 @@ export const FrontLayout: FC<PropsWithChildren<FrontLayoutProps>> = ({
   turnstileActive = false,
   turnstileSiteKey = '',
   pageCss,
+  pageJs,
   description,
   keywords,
   noindex = false,
@@ -117,6 +119,9 @@ export const FrontLayout: FC<PropsWithChildren<FrontLayoutProps>> = ({
 
           <div id="sy-toast" class="toast" role="status" aria-live="polite" />
           <script type="module" src={`/js/core.js?v=${APP_VERSION}`} />
+          {pageJs && (
+            <script type="module" src={`/js/pages/${pageJs}.js?v=${APP_VERSION}`} />
+          )}
         </body>
       </html>
     </>

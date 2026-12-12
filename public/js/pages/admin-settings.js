@@ -79,6 +79,21 @@ function loadInitialState() {
   }
 }
 
+async function hydrateStorageFallback() {
+  if (state.storages.length > 0) return;
+  try {
+    const res = await apiJson('/api/admin/storage/list', null, { method: 'GET' });
+    if (res.ok && Array.isArray(res.data?.storages)) {
+      state.storages = res.data.storages;
+      state.bindings = res.data.bindings || state.bindings;
+      renderStorageSpaces();
+      syncBindingSelects();
+    }
+  } catch {
+    // 忽略兜底拉取异常
+  }
+}
+
 function collectFormValues(form) {
   const data = {};
   const elements = Array.from(form.elements);
@@ -103,15 +118,77 @@ function initSealPreview() {
   });
 }
 
+function setAiTestBanner(ok, message) {
+  const el = document.getElementById('ai-test-result');
+  if (!el) return;
+  if (!message) {
+    el.className = 'test-result hidden';
+    el.textContent = '';
+    return;
+  }
+  el.className = `test-result ${ok ? 'is-ok' : 'is-err'}`;
+  el.textContent = message;
+}
+
+function getAiFormPayload() {
+  const val = (id) => {
+    const el = document.getElementById(id);
+    return el && 'value' in el ? String(el.value).trim() : '';
+  };
+  return {
+    provider: val('cfg-ai-provider') || 'gemini',
+    base_url: val('cfg-ai-base-url'),
+    account_id: val('cfg-ai-account-id'),
+    model: val('cfg-ai-model'),
+    api_key: val('cfg-ai-key'),
+  };
+}
+
 function initAiProviderToggle() {
   const select = document.getElementById('cfg-ai-provider');
   const accountGroup = document.getElementById('ai-account-group');
-  if (!(select instanceof HTMLSelectElement) || !accountGroup) return;
-  const sync = () => {
-    accountGroup.classList.toggle('hidden', select.value !== 'cloudflare');
+  const baseUrlInput = document.getElementById('cfg-ai-base-url');
+  const modelInput = document.getElementById('cfg-ai-model');
+  const picker = document.getElementById('ai-model-picker');
+
+  const placeholders = {
+    gemini: {
+      baseUrl: '留空默认 https://generativelanguage.googleapis.com',
+      model: '如：gemini-2.5-flash / gemini-2.5-pro',
+    },
+    openai: {
+      baseUrl: '如：https://api.deepseek.com/v1 或 https://api.openai.com/v1',
+      model: '如：deepseek-chat / gpt-4o-mini',
+    },
+    cloudflare: {
+      baseUrl: '留空默认 Cloudflare Workers AI 官方地址',
+      model: '如：@cf/meta/llama-3.1-8b-instruct',
+    },
+    custom: {
+      baseUrl: '填写兼容 OpenAI 协议的网关 Base URL（如 https://.../v1）',
+      model: '如：gpt-4o-mini / qwen-plus',
+    },
   };
-  select.addEventListener('change', sync);
-  sync();
+
+  if (select instanceof HTMLSelectElement) {
+    const sync = () => {
+      if (accountGroup) accountGroup.classList.toggle('hidden', select.value !== 'cloudflare');
+      const ph = placeholders[select.value] || placeholders.gemini;
+      if (baseUrlInput instanceof HTMLInputElement) baseUrlInput.placeholder = ph.baseUrl;
+      if (modelInput instanceof HTMLInputElement) modelInput.placeholder = ph.model;
+    };
+    select.addEventListener('change', sync);
+    sync();
+  }
+
+  if (picker instanceof HTMLSelectElement && modelInput instanceof HTMLInputElement) {
+    picker.addEventListener('change', () => {
+      if (picker.value) {
+        modelInput.value = picker.value;
+        showToast(`已选用模型：${picker.value}`);
+      }
+    });
+  }
 }
 
 function initSettingsForms() {
@@ -490,6 +567,7 @@ function buildStorageFormPayload() {
 function initStorageCenter() {
   renderStorageSpaces();
   syncBindingSelects();
+  hydrateStorageFallback();
 
   const typeEl = document.getElementById('st-type');
   if (typeEl instanceof HTMLSelectElement) {
@@ -544,6 +622,59 @@ function initStorageCenter() {
         if (inp instanceof HTMLInputElement) inp.value = '';
       }
       showToast('已清空自定义称谓，请点击「保存基础设置」生效');
+      return;
+    }
+
+    if (action === 'fetch-ai-models') {
+      const btn = target;
+      if (btn instanceof HTMLButtonElement) btn.disabled = true;
+      setAiTestBanner(true, '正在拉取可用模型列表...');
+      try {
+        const res = await apiJson('/api/admin/ai/models', getAiFormPayload());
+        if (!res.ok) {
+          setAiTestBanner(false, res.error);
+          return;
+        }
+        const models = Array.isArray(res.data.models) ? res.data.models : [];
+        const picker = document.getElementById('ai-model-picker');
+        const modelInput = document.getElementById('cfg-ai-model');
+        if (picker instanceof HTMLSelectElement) {
+          picker.innerHTML = '';
+          const placeholder = document.createElement('option');
+          placeholder.value = '';
+          placeholder.textContent = `请选择模型（共 ${models.length} 个）`;
+          picker.appendChild(placeholder);
+          const curVal = modelInput instanceof HTMLInputElement ? modelInput.value.trim() : '';
+          for (const item of models) {
+            const opt = document.createElement('option');
+            opt.value = item.id;
+            opt.textContent = item.label && item.label !== item.id ? `${item.id} · ${item.label}` : item.id;
+            if (curVal && item.id === curVal) opt.selected = true;
+            picker.appendChild(opt);
+          }
+          picker.classList.remove('hidden');
+        }
+        setAiTestBanner(true, `已拉取 ${models.length} 个可用模型，可在下拉框中直接选择`);
+      } catch {
+        setAiTestBanner(false, '网络异常，无法拉取模型列表');
+      } finally {
+        if (btn instanceof HTMLButtonElement) btn.disabled = false;
+      }
+      return;
+    }
+
+    if (action === 'test-ai-conn') {
+      const btn = target;
+      if (btn instanceof HTMLButtonElement) btn.disabled = true;
+      setAiTestBanner(true, '正在向模型发送连通性测试...');
+      try {
+        const res = await apiJson('/api/admin/ai/test', getAiFormPayload());
+        setAiTestBanner(res.ok, res.ok ? res.data.message : res.error);
+      } catch {
+        setAiTestBanner(false, '网络异常，AI 连接测试失败');
+      } finally {
+        if (btn instanceof HTMLButtonElement) btn.disabled = false;
+      }
       return;
     }
 

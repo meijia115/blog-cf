@@ -1,7 +1,7 @@
 /**
  * 纯 Web Crypto AWS Signature V4 S3 兼容驱动
  * 支持 Cloudflare R2 S3 API、阿里云 OSS、腾讯云 COS、七牛云 Kodo、MinIO、AWS S3
- * 具备连接测试、目录浏览、建目录及预签名 URL 能力（供阶段 4 浏览器直传与分片直传复用）
+ * 具备连接测试、目录浏览、建目录、对象读写删除及预签名 URL 能力
  */
 import type { StorageEntry, StorageListResult, StorageTestResult } from '../../types';
 import { hmacSha256, hmacSha256Hex, sha256Hex } from '../crypto';
@@ -92,6 +92,14 @@ export class S3Driver implements StorageDriver {
 
   private toKey(relPath: string): string {
     return joinPath(this.root, relPath);
+  }
+
+  /** 返回浏览器直传 PUT 所需的真实 Origin（供页面动态加入 CSP connect-src） */
+  getUploadOrigin(): string {
+    if (this.pathStyle) {
+      return this.endpointUrl.origin;
+    }
+    return `${this.endpointUrl.protocol}//${this.bucket}.${this.endpointUrl.host}`;
   }
 
   private buildRequestTarget(
@@ -192,7 +200,7 @@ export class S3Driver implements StorageDriver {
     });
   }
 
-  /** 生成预签名 URL（供阶段 4 浏览器直传 PUT / 私有下载 GET 使用） */
+  /** 生成预签名 URL（供浏览器直传 PUT / 私有下载 GET 使用） */
   async presignUrl(
     method: 'GET' | 'PUT',
     relPath: string,
@@ -238,6 +246,24 @@ export class S3Driver implements StorageDriver {
       return `${this.publicUrl}${encodeS3Path(key)}`;
     }
     return this.buildRequestTarget(key).url.toString();
+  }
+
+  async putObject(relPath: string, body: Uint8Array | string, contentType = 'application/octet-stream'): Promise<void> {
+    const key = this.toKey(relPath);
+    const resp = await this.signedFetch('PUT', key, { body, contentType });
+    if (!resp.ok) {
+      const txt = (await resp.text()).slice(0, 200);
+      throw new Error(`上传对象失败（HTTP ${resp.status}）：${extractS3Error(txt) || resp.statusText}`);
+    }
+  }
+
+  async deleteObject(relPath: string): Promise<void> {
+    const key = this.toKey(relPath);
+    const resp = await this.signedFetch('DELETE', key);
+    if (!resp.ok && resp.status !== 204 && resp.status !== 404) {
+      const txt = (await resp.text()).slice(0, 200);
+      throw new Error(`删除对象失败（HTTP ${resp.status}）：${extractS3Error(txt) || resp.statusText}`);
+    }
   }
 
   async test(): Promise<StorageTestResult> {

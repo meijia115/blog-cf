@@ -70,36 +70,45 @@ export const HomePage: FC<HomePageProps> = ({ settings, posts, albums }) => {
           )}
         </div>
 
-        {albums.length > 0 && (
-          <>
-            <div class="home-section-head">
-              <h3 class="section-title font-serif">近期光影</h3>
-              <a href="/albums" class="home-more-link">
-                全部{moduleName(settings, 'albums')}{' '}
-                <i class="ph ph-arrow-right" aria-hidden="true" />
+        <div class="home-section-head">
+          <h3 class="section-title font-serif">近期光影</h3>
+          {albums.length > 0 && (
+            <a href="/albums" class="home-more-link">
+              全部{moduleName(settings, 'albums')}{' '}
+              <i class="ph ph-arrow-right" aria-hidden="true" />
+            </a>
+          )}
+        </div>
+
+        {albums.length > 0 ? (
+          <div class="recent-grid">
+            {albums.map((album) => (
+              <a href={`/album/${encodeURIComponent(album.slug)}`} class="recent-card recent-album">
+                <div class="recent-album-cover">
+                  <img
+                    src={album.cover_url || '/images/placeholder.svg'}
+                    alt={album.title}
+                    loading="lazy"
+                    decoding="async"
+                  />
+                </div>
+                <div class="card-category">
+                  {album.album_date ? `${album.album_date.replace(/-/g, '.')} · ` : ''}
+                  {album.category_name || moduleName(settings, 'albums')} · 共 {album.photo_count} 张
+                </div>
+                <h4>{album.title}</h4>
+                <p>{album.description || album.location}</p>
               </a>
+            ))}
+          </div>
+        ) : (
+          <div class="home-album-placeholder">
+            <i class="ph ph-aperture" aria-hidden="true" />
+            <div class="home-album-placeholder-text">
+              <strong class="font-serif">暗房显影中 · 静候光影成册</strong>
+              <p class="font-hand">生活相册将于下一阶段接入，届时此处将自动陈列最新胶片与旅途掠影。</p>
             </div>
-            <div class="recent-grid">
-              {albums.map((album) => (
-                <a href={`/album/${encodeURIComponent(album.slug)}`} class="recent-card recent-album">
-                  <div class="recent-album-cover">
-                    <img
-                      src={album.cover_url || '/images/placeholder.svg'}
-                      alt={album.title}
-                      loading="lazy"
-                      decoding="async"
-                    />
-                  </div>
-                  <div class="card-category">
-                    {album.album_date ? `${album.album_date.replace(/-/g, '.')} · ` : ''}
-                    {album.category_name || moduleName(settings, 'albums')} · 共 {album.photo_count} 张
-                  </div>
-                  <h4>{album.title}</h4>
-                  <p>{album.description || album.location}</p>
-                </a>
-              ))}
-            </div>
-          </>
+          </div>
         )}
       </article>
 

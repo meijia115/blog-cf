@@ -176,54 +176,64 @@ export const SettingsPage: FC<SettingsPageProps> = ({
           </div>
 
           <div class="settings-divider" />
-          <div class="section-head-row">
-            <h3 class="section-heading font-serif">导航菜单与副标题称谓</h3>
-            <button
-              type="button"
-              class="btn btn-outline btn-sm"
-              data-action="reset-nav-labels"
-            >
-              恢复默认称谓
-            </button>
-          </div>
-          <p class="field-hint font-hand mb-3">留空即使用默认古风名称。</p>
-
-          <div class="nav-label-grid">
-            {NAV_KEYS.map((k) => (
-              <div class="nav-label-row">
-                <div class="form-group">
-                  <label class="form-label" for={`cfg-nav-${k}`}>
-                    {MODULE_DEFAULTS[k]}
-                  </label>
-                  <input
-                    id={`cfg-nav-${k}`}
-                    name={`nav_label_${k}`}
-                    type="text"
-                    class="form-input"
-                    value={settings[`nav_label_${k}`] || ''}
-                    placeholder={MODULE_DEFAULTS[k]}
-                  />
-                </div>
-                {k !== 'home' ? (
-                  <div class="form-group">
-                    <label class="form-label" for={`cfg-sub-${k}`}>
-                      英文副题
-                    </label>
-                    <input
-                      id={`cfg-sub-${k}`}
-                      name={`nav_sub_${k}`}
-                      type="text"
-                      class="form-input"
-                      value={settings[`nav_sub_${k}`] || ''}
-                      placeholder={MODULE_SUB_DEFAULTS[k]}
-                    />
-                  </div>
-                ) : (
-                  <div class="form-group" />
-                )}
+          <details class="settings-collapsible" id="nav-labels-collapsible">
+            <summary class="settings-collapsible-summary">
+              <span class="settings-collapsible-title font-serif">
+                <i class="ph ph-caret-right settings-collapsible-arrow" aria-hidden="true" />
+                导航菜单与副标题称谓
+              </span>
+              <span class="settings-collapsible-meta font-hand">默认折叠 · 点击展开自定义古风导航名称</span>
+            </summary>
+            <div class="settings-collapsible-body">
+              <div class="section-head-row">
+                <p class="field-hint font-hand">留空即使用默认古风名称与英文副题。</p>
+                <button
+                  type="button"
+                  class="btn btn-outline btn-sm"
+                  data-action="reset-nav-labels"
+                >
+                  恢复默认称谓
+                </button>
               </div>
-            ))}
-          </div>
+
+              <div class="nav-label-grid">
+                {NAV_KEYS.map((k) => (
+                  <div class="nav-label-row">
+                    <div class="form-group">
+                      <label class="form-label" for={`cfg-nav-${k}`}>
+                        {MODULE_DEFAULTS[k]}
+                      </label>
+                      <input
+                        id={`cfg-nav-${k}`}
+                        name={`nav_label_${k}`}
+                        type="text"
+                        class="form-input"
+                        value={settings[`nav_label_${k}`] || ''}
+                        placeholder={MODULE_DEFAULTS[k]}
+                      />
+                    </div>
+                    {k !== 'home' ? (
+                      <div class="form-group">
+                        <label class="form-label" for={`cfg-sub-${k}`}>
+                          英文副题
+                        </label>
+                        <input
+                          id={`cfg-sub-${k}`}
+                          name={`nav_sub_${k}`}
+                          type="text"
+                          class="form-input"
+                          value={settings[`nav_sub_${k}`] || ''}
+                          placeholder={MODULE_SUB_DEFAULTS[k]}
+                        />
+                      </div>
+                    ) : (
+                      <div class="form-group" />
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </details>
 
           <div class="settings-divider" />
           <h3 class="section-heading font-serif">网盘与 SEO</h3>
@@ -289,7 +299,7 @@ export const SettingsPage: FC<SettingsPageProps> = ({
         <form id="form-ai" class="admin-card settings-form" data-settings-section="ai" novalidate>
           <h3 class="section-heading font-serif">AI 写作助手配置</h3>
           <p class="field-hint font-hand mb-3">
-            阶段 3 写作编辑器将直接调用此处保存的模型凭证；API Key 经 AES-256-GCM 加密后入库。
+            文章写作台右侧 AI 抽屉将直接调用此处保存的模型凭证；API Key 经 AES-256-GCM 加密后入库，支持保存前拉取可用模型与实时测试连接。
           </p>
 
           <label class="check-inline font-hand mb-3">
@@ -326,13 +336,27 @@ export const SettingsPage: FC<SettingsPageProps> = ({
               <label class="form-label" for="cfg-ai-model">
                 模型名称
               </label>
-              <input
-                id="cfg-ai-model"
-                name="ai_model"
-                type="text"
-                class="form-input"
-                value={settings.ai_model}
-                placeholder="如：gemini-2.5-flash / deepseek-chat"
+              <div class="ai-model-row">
+                <input
+                  id="cfg-ai-model"
+                  name="ai_model"
+                  type="text"
+                  class="form-input"
+                  value={settings.ai_model}
+                  placeholder="如：gemini-2.5-flash / deepseek-chat"
+                />
+                <button
+                  type="button"
+                  class="btn btn-outline btn-sm"
+                  data-action="fetch-ai-models"
+                >
+                  <i class="ph ph-arrows-clockwise" aria-hidden="true" /> 拉取模型
+                </button>
+              </div>
+              <select
+                id="ai-model-picker"
+                class="form-input ai-model-picker hidden"
+                aria-label="选择已拉取的模型"
               />
             </div>
             <div class="form-group">
@@ -389,7 +413,12 @@ export const SettingsPage: FC<SettingsPageProps> = ({
             )}
           </div>
 
+          <div id="ai-test-result" class="test-result hidden" role="status" aria-live="polite" />
+
           <div class="form-actions">
+            <button type="button" class="btn btn-outline" data-action="test-ai-conn">
+              <i class="ph ph-plugs-connected" aria-hidden="true" /> 测试连接
+            </button>
             <button type="submit" class="btn btn-primary">
               <i class="ph ph-floppy-disk" aria-hidden="true" /> 保存 AI 配置
             </button>

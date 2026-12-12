@@ -1,0 +1,326 @@
+/* ============================================================================
+   Layer 4: Page Style — 前台文章归档时间轴专属样式（零硬编码色值）
+   ============================================================================ */
+
+.seal-tilt-archive {
+  transform: rotate(9deg);
+}
+
+.archive-summary-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding: 0.9rem 1.25rem;
+  margin-bottom: 2rem;
+  background: var(--paper-card);
+  border: 1px solid var(--line-color);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
+
+.archive-stats {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  font-size: 0.94rem;
+  color: var(--text-muted);
+}
+
+.archive-stats strong {
+  color: var(--accent-color);
+  font-size: 1.05rem;
+}
+
+.archive-stat-sep {
+  color: var(--text-hint);
+}
+
+/* 自定义宣纸年份下拉跳转 */
+.archive-year-picker {
+  position: relative;
+}
+
+.archive-year-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.42rem 0.85rem;
+  background: var(--paper-bg);
+  border: 1px solid var(--line-color);
+  border-radius: var(--radius-md);
+  color: var(--text-main);
+  font-size: 0.88rem;
+  cursor: pointer;
+  transition: border-color var(--transition-fast), color var(--transition-fast);
+}
+
+.archive-year-trigger:hover {
+  border-color: var(--accent-color);
+  color: var(--accent-color);
+}
+
+.archive-year-menu {
+  position: absolute;
+  top: calc(100% + 0.4rem);
+  right: 0;
+  min-width: 196px;
+  max-height: 280px;
+  overflow-y: auto;
+  padding: 0.35rem;
+  background: var(--paper-card);
+  border: 1px solid var(--line-color);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+  z-index: 40;
+}
+
+.archive-year-option {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.48rem 0.7rem;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-main);
+  font-size: 0.86rem;
+  cursor: pointer;
+  text-align: left;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.archive-year-option:hover {
+  background: var(--accent-tint);
+  color: var(--accent-color);
+}
+
+/* ---------- 纵向古卷时间轴 ---------- */
+.archive-timeline {
+  position: relative;
+  padding-left: 1.85rem;
+}
+
+.archive-timeline::before {
+  content: '';
+  position: absolute;
+  left: 0.52rem;
+  top: 0.65rem;
+  bottom: 0.65rem;
+  width: 2px;
+  background: linear-gradient(180deg, var(--accent-color), var(--line-color));
+  opacity: 0.55;
+}
+
+.timeline-year-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin: 2rem 0 0.9rem;
+  scroll-margin-top: 2rem;
+}
+
+.archive-timeline > .timeline-year-head:first-child {
+  margin-top: 0;
+}
+
+.timeline-year-head::before {
+  content: '';
+  position: absolute;
+  left: -1.66rem;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+  background: var(--accent-color);
+  border: 2px solid var(--paper-bg);
+  box-shadow: 0 0 0 2px var(--accent-tint);
+}
+
+.timeline-year-vol {
+  font-size: 0.78rem;
+  padding: 0.14rem 0.48rem;
+  border: 1px solid var(--accent-color);
+  border-radius: var(--radius-sm);
+  color: var(--accent-color);
+  font-weight: 700;
+}
+
+.timeline-year-num {
+  margin: 0;
+  font-size: 1.32rem;
+  font-weight: 700;
+  color: var(--text-main);
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.45rem;
+}
+
+.timeline-year-gz {
+  font-size: 0.9rem;
+  font-weight: 400;
+  color: var(--text-hint);
+}
+
+.timeline-month-head {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  margin: 1.1rem 0 0.5rem;
+  font-size: 0.92rem;
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.timeline-month-season {
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--accent-color);
+}
+
+.timeline-entry {
+  position: relative;
+  padding: 0.55rem 0.75rem;
+  margin-bottom: 0.2rem;
+  border-radius: var(--radius-md);
+  transition: background var(--transition-fast);
+}
+
+.timeline-entry:hover {
+  background: var(--paper-card);
+}
+
+.timeline-dot {
+  position: absolute;
+  left: -1.52rem;
+  top: 1rem;
+  width: 0.44rem;
+  height: 0.44rem;
+  border-radius: 50%;
+  background: var(--paper-card);
+  border: 2px solid var(--accent-color);
+  opacity: 0.75;
+}
+
+.timeline-entry:hover .timeline-dot {
+  background: var(--accent-color);
+  opacity: 1;
+}
+
+.timeline-entry-main {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  line-height: 1.6;
+}
+
+.timeline-date {
+  font-size: 0.84rem;
+  color: var(--text-hint);
+  font-variant-numeric: tabular-nums;
+  min-width: 2.9rem;
+}
+
+.timeline-shichen {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.45rem;
+  height: 1.45rem;
+  border-radius: 50%;
+  border: 1px solid var(--line-color);
+  background: var(--paper-subtle);
+  color: var(--text-muted);
+  font-size: 0.74rem;
+  cursor: help;
+  flex-shrink: 0;
+  transition: border-color var(--transition-fast), color var(--transition-fast);
+}
+
+.timeline-shichen:hover {
+  border-color: var(--accent-color);
+  color: var(--accent-color);
+}
+
+.timeline-kind {
+  font-family: var(--font-serif);
+  font-size: 0.78rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.timeline-kind.is-post {
+  color: var(--accent-color);
+}
+
+.timeline-kind.is-album {
+  color: var(--state-ok);
+}
+
+.timeline-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--text-main);
+  text-decoration: none;
+  font-size: 1rem;
+  font-weight: 600;
+  transition: color var(--transition-fast);
+}
+
+.timeline-link:hover {
+  color: var(--accent-color);
+}
+
+.timeline-lock {
+  font-size: 0.85rem;
+  color: var(--accent-color);
+  opacity: 0.8;
+}
+
+.timeline-meta {
+  margin-left: auto;
+  font-size: 0.82rem;
+  color: var(--text-hint);
+}
+
+.archive-sentinel {
+  text-align: center;
+  padding: 1.75rem 0 0.5rem;
+  font-size: 0.88rem;
+  color: var(--text-hint);
+  letter-spacing: 0.08em;
+}
+
+@media (max-width: 768px) {
+  .archive-summary-bar {
+    padding: 0.8rem 1rem;
+  }
+
+  .archive-timeline {
+    padding-left: 1.35rem;
+  }
+
+  .archive-timeline::before {
+    left: 0.34rem;
+  }
+
+  .timeline-year-head::before {
+    left: -1.32rem;
+  }
+
+  .timeline-dot {
+    left: -1.18rem;
+  }
+
+  .timeline-meta {
+    margin-left: 0;
+    width: 100%;
+    padding-left: 3.4rem;
+  }
+}

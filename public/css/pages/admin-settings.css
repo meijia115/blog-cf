@@ -1,5 +1,5 @@
 /* ============================================================================
-   Layer 4: Admin Settings（系统设置 6 页签、印章预览、4 业务绑定与存储空间卡）
+   Layer 4: Admin Settings（系统设置 6 页签、印章预览、折叠称谓区、AI 测连、存储卡）
    严格零硬编码十六进制色值
    ============================================================================ */
 
@@ -38,13 +38,76 @@
   margin: 1.25rem 0;
 }
 
+/* 可折叠区块（如基础设置中的「导航菜单与副标题称谓」） */
+.settings-collapsible {
+  border: 1px dashed var(--line-color);
+  border-radius: var(--radius-lg);
+  background: var(--paper-soft);
+  padding: 0.85rem 1rem;
+}
+.settings-collapsible[open] {
+  border-style: solid;
+  background: var(--paper-card);
+}
+.settings-collapsible-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  cursor: pointer;
+  user-select: none;
+}
+.settings-collapsible-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  min-width: 0;
+}
+.settings-collapsible-caret {
+  color: var(--accent-color);
+  font-size: 0.95rem;
+  transition: transform var(--transition-base);
+  flex-shrink: 0;
+}
+.settings-collapsible[open] .settings-collapsible-caret {
+  transform: rotate(90deg);
+}
+.settings-collapsible-toggle {
+  font-family: var(--font-hand);
+  font-size: 0.8rem;
+  color: var(--accent-color);
+  flex-shrink: 0;
+}
+.settings-collapsible-body {
+  margin-top: 0.9rem;
+  padding-top: 0.9rem;
+  border-top: 1px dashed var(--row-border);
+}
+.settings-collapsible-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-bottom: 0.75rem;
+}
+
 .form-actions {
   display: flex;
   justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 0.65rem;
   margin-top: 1rem;
   padding-top: 0.9rem;
   border-top: 1px dashed var(--row-border);
+}
+.form-actions-left {
+  margin-right: auto;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.55rem;
 }
 
 /* 印章实时预览 */
@@ -93,6 +156,20 @@
   background: var(--paper-soft);
 }
 .nav-label-row .form-group { margin-bottom: 0; }
+
+/* AI 模型列表下拉条 */
+.ai-model-row {
+  display: flex;
+  gap: 6px;
+  align-items: stretch;
+}
+.ai-model-row .form-input {
+  flex: 1;
+  min-width: 0;
+}
+.ai-model-picker {
+  margin-top: 0.45rem;
+}
 
 /* 4 大业务绑定卡片 */
 .binding-grid {

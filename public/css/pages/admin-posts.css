@@ -1,0 +1,201 @@
+/* ============================================================================
+   Layer 4: Page Style — 后台文章与分类管理页专属样式（零硬编码色值）
+   ============================================================================ */
+
+.posts-head-cta {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.posts-filter-card {
+  margin-bottom: 1.15rem;
+  padding: 1rem 1.2rem;
+}
+
+.posts-filter-form {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 155px)) minmax(180px, 1fr) auto;
+  gap: 0.7rem;
+  align-items: center;
+}
+
+.posts-filter-btns {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+/* 表格单元格与操作区 */
+.col-check {
+  width: 2.4rem;
+  text-align: center;
+}
+
+.col-actions {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.post-title-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 180px;
+}
+
+.post-table-title {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  color: var(--text-main);
+  text-decoration: none;
+  font-weight: 700;
+  transition: color var(--transition-fast);
+}
+
+.post-table-title:hover {
+  color: var(--accent-color);
+}
+
+.post-table-sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  font-size: 0.78rem;
+  color: var(--text-hint);
+}
+
+.post-status-cell {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.row-actions {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.btn-xs {
+  padding: 0.24rem 0.56rem;
+  font-size: 0.76rem;
+}
+
+.btn-outline.is-pinned {
+  border-color: var(--accent-color);
+  color: var(--accent-color);
+  background: var(--accent-tint);
+}
+
+.batch-cat-select {
+  width: auto;
+  min-width: 136px;
+  padding: 0.32rem 0.6rem;
+  font-size: 0.84rem;
+}
+
+/* 分类管理双栏 */
+.categories-grid {
+  display: grid;
+  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+/* 附件弹窗列表 */
+.att-modal-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.att-modal-row {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.65rem 0.85rem;
+  background: var(--paper-bg);
+  border: 1px solid var(--line-color);
+  border-radius: var(--radius-md);
+}
+
+.att-modal-thumb {
+  width: 54px;
+  height: 54px;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+  border: 1px solid var(--line-color);
+  background: var(--paper-subtle);
+  flex-shrink: 0;
+}
+
+.att-modal-icon {
+  width: 54px;
+  height: 54px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line-color);
+  background: var(--paper-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+  color: var(--accent-color);
+  flex-shrink: 0;
+}
+
+.att-modal-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.att-modal-name {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.att-modal-meta {
+  font-size: 0.78rem;
+  color: var(--text-hint);
+  margin-top: 0.15rem;
+}
+
+.att-modal-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-shrink: 0;
+}
+
+@media (max-width: 1024px) {
+  .posts-filter-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .posts-filter-kw {
+    grid-column: 1 / -1;
+  }
+
+  .categories-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .posts-filter-form {
+    grid-template-columns: 1fr;
+  }
+
+  .att-modal-row {
+    flex-wrap: wrap;
+  }
+}

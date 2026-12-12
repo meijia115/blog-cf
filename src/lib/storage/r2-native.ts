@@ -1,5 +1,5 @@
 /**
- * Cloudflare Workers 原生 R2 绑定驱动（仅用于 Worker 内部读写：Cron 备份 JSON、导航图标转存）
+ * Cloudflare Workers 原生 R2 绑定驱动（用于 Cron 备份、导航图标转存及文章未绑外部 S3 时的开箱即用附件兜底）
  */
 import type { StorageEntry, StorageListResult, StorageTestResult } from '../../types';
 import { cleanPath, joinPath, type StorageDriver } from './path';
@@ -25,6 +25,27 @@ export class R2NativeDriver implements StorageDriver {
     return joinPath(this.root, relPath);
   }
 
+  async putObject(
+    relPath: string,
+    body: ArrayBuffer | Uint8Array | string,
+    contentType = 'application/octet-stream'
+  ): Promise<void> {
+    const bucket = this.ensureBucket();
+    await bucket.put(this.toKey(relPath), body, {
+      httpMetadata: { contentType },
+    });
+  }
+
+  async getObject(relPath: string): Promise<R2ObjectBody | null> {
+    const bucket = this.ensureBucket();
+    return bucket.get(this.toKey(relPath));
+  }
+
+  async deleteObject(relPath: string): Promise<void> {
+    const bucket = this.ensureBucket();
+    await bucket.delete(this.toKey(relPath));
+  }
+
   async test(): Promise<StorageTestResult> {
     try {
       const bucket = this.ensureBucket();
@@ -36,7 +57,7 @@ export class R2NativeDriver implements StorageDriver {
       await bucket.list({ prefix: this.root ? `${this.root}/` : undefined, limit: 1 });
       return {
         ok: true,
-        message: '内置 R2 绑定读写与删除检测通过（专用于定时备份与导航图标转存）',
+        message: '内置 R2 绑定读写与删除检测通过（专用于定时备份、导航图标与默认附件存储）',
       };
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);

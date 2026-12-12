@@ -8,6 +8,7 @@
 }
 
 .admin-page-inner {
+  width: 100%;
   max-width: 1040px;
   margin: 0 auto;
 }
@@ -120,6 +121,15 @@
   border-bottom-color: var(--accent-color);
   font-weight: 700;
 }
+.tab-btn .tab-count {
+  font-family: var(--font-hand);
+  font-size: 0.75rem;
+  color: var(--text-hint);
+  font-weight: 400;
+}
+.tab-btn.active .tab-count {
+  color: var(--accent-color);
+}
 
 .tab-panel { display: none; }
 .tab-panel.active { display: block; }
@@ -171,7 +181,7 @@
 }
 .toolbar-hint { margin: 0; font-size: 0.82rem; color: var(--text-hint); }
 
-/* 阶段 3～5 后台占位卡 */
+/* 阶段 4～5 后台占位卡 */
 .placeholder-card {
   text-align: center;
   padding: 3rem 1.75rem;

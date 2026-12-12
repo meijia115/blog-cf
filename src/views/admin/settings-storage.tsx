@@ -8,7 +8,7 @@ export interface SettingsStoragePanelProps {
 }
 
 export const SettingsStoragePanel: FC<SettingsStoragePanelProps> = ({ storages, bindings }) => {
-  const initialJson = JSON.stringify({ storages, bindings }).replace(/</g, '\\u003c');
+  const initialJson = JSON.stringify({ storages, bindings }).replace(/</g, '\\u003c').replace(/-->/g, '--\\u003e');
 
   return (
     <section id="tab-storage" class="tab-panel" data-tab-panel="storage" role="tabpanel">
@@ -438,9 +438,11 @@ export const SettingsStoragePanel: FC<SettingsStoragePanelProps> = ({ storages, 
       </div>
 
       {/* 初始存储 JSON 数据岛（零可执行内联脚本，完全满足 CSP script-src 'self'） */}
-      <script id="storage-initial-data" type="application/json">
-        {initialJson}
-      </script>
+      <script
+        id="storage-initial-data"
+        type="application/json"
+        dangerouslySetInnerHTML={{ __html: initialJson }}
+      />
     </section>
   );
 };

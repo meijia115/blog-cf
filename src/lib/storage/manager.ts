@@ -2,6 +2,7 @@
  * 存储中心业务管理：存储空间 CRUD、AES-256-GCM 凭证加解密脱敏、4 大业务绑定与驱动工厂
  */
 import type {
+  AttachmentRow,
   Bindings,
   BusinessKey,
   StorageBindingRow,
@@ -11,7 +12,7 @@ import type {
 } from '../../types';
 import { decryptSecret, encryptSecret } from '../crypto';
 import { utcNowSql } from '../lunar';
-import { cleanPath, normalizeHttpUrl, type StorageDriver } from './path';
+import { cleanPath, joinPath, normalizeHttpUrl, type StorageDriver } from './path';
 import { R2NativeDriver } from './r2-native';
 import { S3Driver } from './s3';
 import { OpenListDriver } from './openlist';
@@ -28,7 +29,7 @@ export const BUSINESS_LIST: ReadonlyArray<BusinessMeta> = [
   {
     key: 'post',
     label: '文章配图与附件',
-    desc: '写作时上传的插图与附件（推荐绑定 S3/R2 兼容空间，支持浏览器直传）',
+    desc: '写作时上传的插图与附件（推荐绑定 S3/R2 兼容空间，支持浏览器直传；未绑定时自动回退至内置 R2）',
     allowedTypes: ['s3', 'openlist'],
     defaultRoot: 'posts',
   },
@@ -302,4 +303,103 @@ export function isBusinessAllowedForType(business: BusinessKey, type: StorageTyp
   const meta = BUSINESS_LIST.find((b) => b.key === business);
   if (!meta) return false;
   return meta.allowedTypes.includes(type);
+}
+
+export interface ResolvedPostStorage {
+  storageId: number;
+  storageName: string;
+  mode: 's3' | 'r2_native';
+  rootPrefix: string;
+  s3Driver?: S3Driver;
+  r2Driver?: R2NativeDriver;
+  uploadOrigin?: string;
+}
+
+/**
+ * 解析「文章附件」当前可用存储：
+ * 1. 优先读取 storage_bindings(business='post') 绑定的已启用 S3/R2 兼容空间（支持浏览器预签名直传）
+ * 2. 若尚未绑定外部 S3，则自动回退到内置 R2 绑定（env.R2），确保开箱即可粘贴截图/上传附件
+ */
+export async function resolvePostStorage(env: Bindings): Promise<ResolvedPostStorage | null> {
+  if (!env.DB) return null;
+
+  const bound = await env.DB.prepare(
+    `SELECT sb.storage_id, sb.root AS bind_root, s.*
+     FROM storage_bindings sb
+     INNER JOIN storages s ON s.id = sb.storage_id
+     WHERE sb.business = 'post' AND s.status != 0
+     LIMIT 1`
+  ).first<StorageRow & { bind_root: string }>();
+
+  if (bound && bound.type === 's3') {
+    const fullRoot = joinPath(cleanPath(bound.root), cleanPath(bound.bind_root || 'posts'));
+    const driver = (await createDriverFromRow(env, bound, '')) as S3Driver;
+    return {
+      storageId: Number(bound.id),
+      storageName: bound.name,
+      mode: 's3',
+      rootPrefix: fullRoot,
+      s3Driver: driver,
+      uploadOrigin: driver.getUploadOrigin(),
+    };
+  }
+
+  if (env.R2) {
+    const r2Row = await env.DB.prepare(
+      "SELECT * FROM storages WHERE type = 'r2_native' ORDER BY id ASC LIMIT 1"
+    ).first<StorageRow>();
+    const r2Root = joinPath(cleanPath(r2Row?.root || ''), 'posts');
+    return {
+      storageId: Number(r2Row?.id || 0),
+      storageName: r2Row?.name || '内置 R2 存储',
+      mode: 'r2_native',
+      rootPrefix: r2Root,
+      r2Driver: new R2NativeDriver(env.R2, ''),
+    };
+  }
+
+  return null;
+}
+
+/** 计算文章附件公开访问地址（S3 返回直链，内置 R2 返回同源 /api/media/attachment/:id） */
+export async function resolveAttachmentPublicUrl(
+  env: Bindings,
+  att: Pick<AttachmentRow, 'id' | 'storage_id' | 'path'>
+): Promise<string> {
+  if (!att.storage_id || !env.DB) {
+    return `/api/media/attachment/${att.id}`;
+  }
+  const row = await getStorageRow(env.DB, Number(att.storage_id));
+  if (!row || row.type === 'r2_native') {
+    return `/api/media/attachment/${att.id}`;
+  }
+  if (row.type === 's3') {
+    const driver = (await createDriverFromRow(env, row, '')) as S3Driver;
+    return driver.getPublicUrl(att.path);
+  }
+  return `/api/media/attachment/${att.id}`;
+}
+
+/** 删除存储端实际文件（容错，不因远端已删而报错） */
+export async function deleteAttachmentObject(
+  env: Bindings,
+  att: Pick<AttachmentRow, 'storage_id' | 'path'>
+): Promise<void> {
+  if (!att.path || !env.DB) return;
+  try {
+    if (!att.storage_id) {
+      if (env.R2) await new R2NativeDriver(env.R2, '').deleteObject(att.path);
+      return;
+    }
+    const row = await getStorageRow(env.DB, Number(att.storage_id));
+    if (!row) return;
+    if (row.type === 'r2_native' && env.R2) {
+      await new R2NativeDriver(env.R2, '').deleteObject(att.path);
+    } else if (row.type === 's3') {
+      const driver = (await createDriverFromRow(env, row, '')) as S3Driver;
+      await driver.deleteObject(att.path);
+    }
+  } catch {
+    // 远端删除失败时不阻断数据库记录清理
+  }
 }

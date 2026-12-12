@@ -1,5 +1,5 @@
 /**
- * 农历（1900–2100）、中文日期、十二时辰与站点运行天数计算
+ * 农历（1900–2100）、中文日期、四季雅称、十二时辰、干支卷名与时区转换工具
  * 服务端直出，确保首屏无闪烁且严格按站点时区计算自然日
  */
 
@@ -30,6 +30,28 @@ const LUNAR_INFO: readonly number[] = [
 const DIGITS = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九'] as const;
 const GAN = ['甲', '乙', '丙', '丁', '戊', '己', '庚', '辛', '壬', '癸'] as const;
 const ZHI = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'] as const;
+const SHICHEN_LABELS = [
+  '子时 · 23:00–01:00',
+  '丑时 · 01:00–03:00',
+  '寅时 · 03:00–05:00',
+  '卯时 · 05:00–07:00',
+  '辰时 · 07:00–09:00',
+  '巳时 · 09:00–11:00',
+  '午时 · 11:00–13:00',
+  '未时 · 13:00–15:00',
+  '申时 · 15:00–17:00',
+  '酉时 · 17:00–19:00',
+  '戌时 · 19:00–21:00',
+  '亥时 · 21:00–23:00',
+] as const;
+const MONTH_NAMES = [
+  '', '一月', '二月', '三月', '四月', '五月', '六月',
+  '七月', '八月', '九月', '十月', '十一月', '十二月',
+] as const;
+const MONTH_SEASONS = [
+  '', '孟春', '仲春', '季春', '孟夏', '仲夏', '季夏',
+  '孟秋', '仲秋', '季秋', '孟冬', '仲冬', '季冬',
+] as const;
 const LUNAR_MONTHS = ['', '正', '二', '三', '四', '五', '六', '七', '八', '九', '十', '冬', '腊'] as const;
 const LUNAR_DAYS = [
   '', '初一', '初二', '初三', '初四', '初五', '初六', '初七', '初八', '初九', '初十',
@@ -114,15 +136,63 @@ export function cnYear(y: number): string {
     .join('');
 }
 
+/** 1–99 中文数字（1→一、10→十、12→十二、23→二十三） */
+export function cnNumber(n: number): string {
+  const num = Math.max(0, Math.floor(n));
+  if (num < 10) return DIGITS[num];
+  if (num < 20) return `十${num % 10 === 0 ? '' : DIGITS[num % 10]}`;
+  if (num < 100) {
+    const tens = Math.floor(num / 10);
+    const ones = num % 10;
+    return `${DIGITS[tens]}十${ones === 0 ? '' : DIGITS[ones]}`;
+  }
+  return String(num);
+}
+
+/** 1 → 卷一 */
+export function cnVolume(idx: number): string {
+  return `卷${cnNumber(Math.max(1, idx))}`;
+}
+
+/** 年份列表（从新到旧）映射为 { 2026: '卷一', 2025: '卷二' } */
+export function buildVolumeMap(yearsDesc: number[]): Record<number, string> {
+  const unique = Array.from(new Set(yearsDesc)).sort((a, b) => b - a);
+  const map: Record<number, string> = {};
+  unique.forEach((y, i) => {
+    map[y] = cnVolume(i + 1);
+  });
+  return map;
+}
+
+/** 月份数字 → 中文月名（5 → 五月） */
+export function cnMonth(m: number): string {
+  return MONTH_NAMES[m] || `${m}月`;
+}
+
+/** 月份数字 → 四季雅称（5 → 仲夏） */
+export function cnMonthSeason(m: number): string {
+  return MONTH_SEASONS[m] || '';
+}
+
+/** 公历日 → 廿八 / 初五风格或中文日期（1 → 一日、18 → 十八日） */
+export function cnDay(d: number): string {
+  return `${cnNumber(d)}日`;
+}
+
 /** 2026 → 丙午 */
 export function cnGanzhi(year: number): string {
   const i = year - 4;
   return `${GAN[((i % 10) + 10) % 10]}${ZHI[((i % 12) + 12) % 12]}`;
 }
 
-/** 小时 → 时辰地支 */
+/** 小时 → 时辰地支（如 21 → 亥） */
 export function cnShichen(hour: number): string {
   return ZHI[Math.floor(((hour + 1) % 24) / 2)];
+}
+
+/** 小时 → 时辰完整说明（用于悬停提示） */
+export function cnShichenTitle(hour: number): string {
+  return SHICHEN_LABELS[Math.floor(((hour + 1) % 24) / 2)] || '子时';
 }
 
 /** 1 → 【 壹 】，超过十用阿拉伯数字 */
@@ -167,6 +237,46 @@ export function getZonedParts(date: Date, timeZone = 'Asia/Shanghai'): ZonedDate
     hour: map.hour === 24 ? 0 : map.hour,
     minute: map.minute,
   };
+}
+
+/** 将站点时区的 datetime-local 字符串（YYYY-MM-DDTHH:MM）转为数据库 UTC SQL 字符串 */
+export function localDateTimeToUtcSql(
+  localStr: string | null | undefined,
+  timeZone = 'Asia/Shanghai'
+): string | null {
+  const raw = (localStr || '').trim();
+  if (!raw) return null;
+  const m = raw.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?$/);
+  if (!m) return null;
+  const [, ys, ms, ds, hs, mins, secs] = m;
+  const y = Number(ys);
+  const mo = Number(ms);
+  const d = Number(ds);
+  const h = Number(hs);
+  const mi = Number(mins);
+  const s = Number(secs || '0');
+
+  // 使用两次迭代逼近，准确处理 DST 边界与各类 IANA 时区偏移
+  let utcMs = Date.UTC(y, mo - 1, d, h, mi, s);
+  for (let i = 0; i < 2; i++) {
+    const p = getZonedParts(new Date(utcMs), timeZone);
+    const zonedAsUtc = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, s);
+    const targetAsUtc = Date.UTC(y, mo - 1, d, h, mi, s);
+    utcMs += targetAsUtc - zonedAsUtc;
+  }
+  return utcNowSql(new Date(utcMs));
+}
+
+/** 将数据库 UTC SQL 字符串转为站点时区的 datetime-local 值（YYYY-MM-DDTHH:MM） */
+export function utcSqlToLocalDateTime(
+  utcStr: string | null | undefined,
+  timeZone = 'Asia/Shanghai'
+): string {
+  const dt = parseUtcDate(utcStr);
+  if (!dt) return '';
+  const p = getZonedParts(dt, timeZone);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${p.year}-${pad(p.month)}-${pad(p.day)}T${pad(p.hour)}:${pad(p.minute)}`;
 }
 
 /** 首页抬头：['二零二六年', '农历 丙午年 十月十七'] */

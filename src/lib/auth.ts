@@ -1,5 +1,5 @@
 /**
- * 无状态加密 Cookie 鉴权、CSRF 双重提交防护、登录防爆破与 Turnstile 真人验证
+ * 无状态加密 Cookie 鉴权、加密文章解锁凭证、CSRF 双重提交防护、登录防爆破与 Turnstile 真人验证
  */
 import type { Context, MiddlewareHandler } from 'hono';
 import type { AdminUser, AppEnv } from '../types';
@@ -10,6 +10,7 @@ import {
   openUrlToken,
   randomHex,
   sealUrlToken,
+  sha256Hex,
   toBase64Url,
 } from './crypto';
 import { isTurnstileActive } from './settings';
@@ -17,11 +18,14 @@ import { utcNowSql } from './lunar';
 
 export const SESSION_COOKIE = 'sy_session';
 export const CSRF_COOKIE = 'sy_csrf';
+export const UNLOCK_COOKIE = 'sy_unlock';
 
 const SESSION_DOMAIN = 'sy-session-v1';
 const CSRF_DOMAIN = 'sy-csrf-v1';
+const UNLOCK_DOMAIN = 'sy-unlock-v1';
 const LOGIN_WINDOW_MINUTES = 15;
 const LOGIN_MAX_ATTEMPTS = 5;
+const UNLOCK_COOKIE_DAYS = 7;
 
 interface SessionPayload {
   uid: number;
@@ -122,6 +126,78 @@ export async function issueSessionCookie(
 /** 清除登录 Cookie */
 export function clearSessionCookie(c: Context<AppEnv>): void {
   appendSetCookie(c, SESSION_COOKIE, '', { maxAge: 0, httpOnly: true, sameSite: 'Lax' });
+}
+
+/** 生成文章密码哈希短指纹（文章改密后旧 Cookie 自动失效） */
+export async function postPasswordFingerprint(passwordHash: string): Promise<string> {
+  const digest = await sha256Hex(`sy-post-fp:${passwordHash}`);
+  return digest.slice(0, 16);
+}
+
+/** 读取当前访客已解锁的加密文章映射 { "postId": "fingerprint" } */
+export async function getUnlockedPostMap(c: Context<AppEnv>): Promise<Record<string, string>> {
+  const secret = (c.env.APP_SECRET || '').trim();
+  if (!secret) return {};
+  const cookies = parseCookies(c.req.header('Cookie'));
+  const raw = cookies[UNLOCK_COOKIE];
+  if (!raw) return {};
+  const plain = await openUrlToken(raw, secret, UNLOCK_DOMAIN);
+  if (!plain) return {};
+  try {
+    const parsed = JSON.parse(plain) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== 'object') return {};
+    const out: Record<string, string> = {};
+    for (const [k, v] of Object.entries(parsed)) {
+      if (typeof v === 'string' && v.length <= 32) {
+        out[k] = v;
+      }
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+/** 判断某篇加密文章是否已被当前访客解锁（或当前为管理员） */
+export async function isPostUnlocked(
+  c: Context<AppEnv>,
+  postId: number,
+  passwordHash: string
+): Promise<boolean> {
+  if (c.get('isAdmin')) return true;
+  if (!passwordHash) return true;
+  const map = await getUnlockedPostMap(c);
+  const storedFp = map[`p:${postId}`];
+  if (!storedFp) return false;
+  const expected = await postPasswordFingerprint(passwordHash);
+  return constantTimeEqualStr(storedFp, expected);
+}
+
+/** 将已验证口令的加密文章写入无状态加密 Cookie（最多保留最近 40 篇防超长） */
+export async function grantPostUnlock(
+  c: Context<AppEnv>,
+  postId: number,
+  passwordHash: string
+): Promise<void> {
+  const secret = (c.env.APP_SECRET || '').trim();
+  if (!secret) return;
+  const map = await getUnlockedPostMap(c);
+  const key = `p:${postId}`;
+  delete map[key];
+  map[key] = await postPasswordFingerprint(passwordHash);
+
+  const keys = Object.keys(map);
+  if (keys.length > 40) {
+    for (const oldKey of keys.slice(0, keys.length - 40)) {
+      delete map[oldKey];
+    }
+  }
+  const token = await sealUrlToken(JSON.stringify(map), secret, UNLOCK_DOMAIN);
+  appendSetCookie(c, UNLOCK_COOKIE, token, {
+    maxAge: UNLOCK_COOKIE_DAYS * 86400,
+    httpOnly: true,
+    sameSite: 'Lax',
+  });
 }
 
 /** 全局鉴权与 CSRF 中间件：校验无状态 Cookie 并比对 users.token_version */

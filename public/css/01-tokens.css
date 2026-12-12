@@ -12,10 +12,15 @@
   --paper-hover: #f3ecd9;
   --paper-hover-strong: #efe6d1;
   --paper-skeleton: #f2ebda;
+  --paper-skeleton-hi: #e8dec6;
   --paper-cover-bg: #e8dfcc;
+  --paper-table-head: #f1eadb;
   --paper-white: #ffffff;
   --paper-surface: rgba(255, 255, 255, 0.72);
   --paper-surface-strong: rgba(255, 255, 255, 0.92);
+  --paper-surface-muted: rgba(253, 251, 246, 0.78);
+  --paper-tint-soft: rgba(247, 241, 227, 0.55);
+  --paper-tint-mask: rgba(247, 241, 227, 0.92);
 
   /* 线装书脊 */
   --spine-color: #2c2a29;
@@ -32,10 +37,22 @@
   --spine-admin-icon: #c08070;
   --spine-admin-hover: #e0b0a0;
 
+  /* 代码块与看图暗房 */
+  --code-bg: #2c2a29;
+  --code-ink: #f0e6cf;
+  --code-btn-ink: #e2d6bc;
+  --code-btn-bg: rgba(255, 255, 255, 0.08);
+  --code-btn-border: rgba(240, 230, 207, 0.24);
+  --lightbox-bg: rgba(24, 21, 18, 0.88);
+  --lightbox-btn-bg: rgba(24, 21, 18, 0.56);
+  --lightbox-btn-hover: rgba(24, 21, 18, 0.82);
+  --lightbox-border: rgba(220, 211, 178, 0.36);
+
   /* 正文墨色 */
   --text-main: #2c2c2c;
   --text-muted: #5d5d5d;
   --text-hint: #787268;
+  --text-placeholder: #9c9385;
   --text-empty: #b0a89a;
   --text-empty-hint: #c0b8a8;
   --text-disabled: #cccccc;
@@ -54,18 +71,24 @@
 
   /* 线条、装饰与状态 */
   --line-color: #dcd3b2;
+  --line-soft: rgba(220, 211, 178, 0.72);
   --row-border: #eee5cf;
   --seal-bg-ink: #cfc6b4;
   --scrollbar-thumb: #b0a68f;
   --state-ok: #4a6b65;
+  --state-ok-deep: #2f4f4a;
   --state-busy: #d4ac0d;
+  --state-warn: #d48806;
+  --state-warn-deep: #7c4d00;
   --state-danger: #c4493c;
 
   /* 半透明叠加色 */
   --focus-ring: rgba(139, 58, 58, 0.12);
   --accent-tint-soft: rgba(139, 58, 58, 0.04);
   --accent-tint: rgba(139, 58, 58, 0.08);
+  --accent-tint-mid: rgba(139, 58, 58, 0.14);
   --accent-border-dashed: rgba(139, 58, 58, 0.28);
+  --accent-border-strong: rgba(139, 58, 58, 0.45);
   --seal-tint: rgba(169, 50, 38, 0.1);
   --seal-tag-tint: rgba(169, 50, 38, 0.08);
   --seal-shadow: rgba(139, 58, 58, 0.35);
@@ -73,8 +96,11 @@
   --danger-border-soft: rgba(196, 73, 60, 0.28);
   --gold-tint: rgba(191, 165, 125, 0.16);
   --gold-border-soft: rgba(191, 165, 125, 0.4);
+  --warn-tint: rgba(212, 172, 13, 0.12);
+  --warn-border-soft: rgba(212, 136, 6, 0.38);
   --ok-tint: rgba(74, 107, 101, 0.09);
   --ok-border-soft: rgba(74, 107, 101, 0.26);
+  --ok-border-strong: rgba(74, 107, 101, 0.5);
   --gray-tint: rgba(0, 0, 0, 0.04);
   --watermark-red: rgba(139, 58, 58, 0.04);
   --watermark-ink: rgba(44, 42, 41, 0.04);
@@ -86,12 +112,15 @@
   --spine-active-bg: rgba(32, 30, 30, 0.5);
   --backdrop-dark: rgba(0, 0, 0, 0.6);
   --modal-backdrop: rgba(20, 18, 16, 0.55);
+  --drawer-backdrop: rgba(20, 18, 16, 0.42);
 
   /* 阴影体系 */
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
   --shadow-md: 0 4px 10px rgba(0, 0, 0, 0.1);
   --shadow-lg: 0 12px 28px rgba(0, 0, 0, 0.12);
   --shadow-xl: 0 20px 50px rgba(0, 0, 0, 0.22);
+  --shadow-img: 2px 4px 10px rgba(44, 34, 24, 0.1);
+  --shadow-img-hover: 3px 6px 14px rgba(44, 34, 24, 0.14);
   --shadow-gutter: inset 15px 0 20px -10px rgba(0, 0, 0, 0.1);
   --shadow-spine: inset -5px 0 15px rgba(0, 0, 0, 0.3);
 

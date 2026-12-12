@@ -1,4 +1,4 @@
-export const APP_VERSION = '2.0.0-p2';
+export const APP_VERSION = '2.0.0-p3';
 
 export type ModuleKey =
   | 'home'
@@ -22,6 +22,10 @@ export type AdminMenuKey =
 export type StorageType = 'r2_native' | 's3' | 'openlist';
 
 export type BusinessKey = 'post' | 'album' | 'drive' | 'backup';
+
+export type PostStatus = 'draft' | 'published';
+
+export type PostVisibility = 'public' | 'password' | 'private';
 
 export interface AdminUser {
   id: number;
@@ -112,6 +116,7 @@ export interface Variables {
   turnstileActive: boolean;
   turnstileSiteKey: string;
   fontBaseUrl: string;
+  cspConnectOrigins: string[];
 }
 
 export interface AppEnv {
@@ -138,6 +143,54 @@ export interface HomeAlbumCard {
   cover_url: string;
   photo_count: number;
   category_name: string | null;
+}
+
+export interface CategoryRow {
+  id: number;
+  type: string;
+  name: string;
+  slug: string;
+  path: string;
+  sort: number;
+  visibility: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PostRow {
+  id: number;
+  category_id: number;
+  title: string;
+  content: string;
+  content_html: string;
+  excerpt: string;
+  tags: string;
+  status: PostStatus;
+  visibility: PostVisibility;
+  password_hash: string;
+  is_pinned: number;
+  weather: string;
+  mood: string;
+  views: number;
+  comment_count: number;
+  published_at: string;
+  created_at: string;
+  updated_at: string;
+  category_name?: string | null;
+  category_slug?: string | null;
+}
+
+export interface AttachmentRow {
+  id: number;
+  owner_type: string;
+  owner_id: number;
+  storage_id: number | null;
+  path: string;
+  name: string;
+  size: number;
+  mime: string;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface StorageRow {
