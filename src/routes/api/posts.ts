@@ -14,6 +14,7 @@ import type {
 } from '../../types';
 import {
   grantPostUnlock,
+  isPostUnlocked,
   requireAdminApi,
   verifyCsrfRequest,
 } from '../../lib/auth';
@@ -858,7 +859,7 @@ postsPublicApiRoute.post('/post/:id/unlock', async (c) => {
   return c.json({ ok: true, redirect: `/post/${id}` });
 });
 
-/** 读取存放在内置 R2 的文章附件（长缓存 + 安全 Content-Disposition） */
+/** 读取存放在内置 R2 的文章附件（按所属文章可见性与加密解锁态鉴权 + 安全缓存策略） */
 postsPublicApiRoute.get('/media/attachment/:id', async (c) => {
   const id = Number(c.req.param('id') || 0);
   if (!id || !c.env.DB || !c.env.R2) {
@@ -873,6 +874,38 @@ postsPublicApiRoute.get('/media/attachment/:id', async (c) => {
     .first<Pick<AttachmentRow, 'id' | 'owner_type' | 'owner_id' | 'path' | 'name' | 'mime'>>();
   if (!att) return c.text('Not Found', 404);
 
+  const isAdmin = c.get('isAdmin');
+  let isPublicCacheable = false;
+
+  if (att.owner_id > 0) {
+    const post = await c.env.DB.prepare(
+      `SELECT id, status, visibility, password_hash, published_at
+       FROM posts WHERE id = ?`
+    )
+      .bind(att.owner_id)
+      .first<Pick<PostRow, 'id' | 'status' | 'visibility' | 'password_hash' | 'published_at'>>();
+
+    const now = utcNowSql();
+    if (!post) {
+      if (!isAdmin) return c.text('Not Found', 404);
+    } else {
+      const isPublishedNow = post.status === 'published' && post.published_at <= now;
+      if (!isAdmin) {
+        if (!isPublishedNow || post.visibility === 'private') {
+          return c.text('Forbidden', 403);
+        }
+        if (post.visibility === 'password') {
+          const unlocked = await isPostUnlocked(c, post.id, post.password_hash || '');
+          if (!unlocked) return c.text('Forbidden', 403);
+        }
+      }
+      isPublicCacheable = isPublishedNow && post.visibility === 'public';
+    }
+  } else if (!isAdmin) {
+    // 尚未绑定到正式文章的草稿临时附件仅管理员可读
+    return c.text('Forbidden', 403);
+  }
+
   const obj = await c.env.R2.get(att.path);
   if (!obj) return c.text('Not Found', 404);
 
@@ -880,7 +913,10 @@ postsPublicApiRoute.get('/media/attachment/:id', async (c) => {
   const safeInline = /^image\/(png|jpeg|jpg|gif|webp|avif|bmp)$/i.test(mime);
   const headers = new Headers();
   headers.set('Content-Type', safeInline ? mime : 'application/octet-stream');
-  headers.set('Cache-Control', 'public, max-age=31536000, immutable');
+  headers.set(
+    'Cache-Control',
+    isPublicCacheable ? 'public, max-age=31536000, immutable' : 'private, no-store'
+  );
   headers.set('X-Content-Type-Options', 'nosniff');
   if (!safeInline) {
     headers.set(

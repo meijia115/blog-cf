@@ -95,11 +95,22 @@ function initAdminPosts() {
 
   const closeAttModal = () => {
     if (!attModal) return;
-    attModal.classList.remove('open');
+    attModal.classList.remove('is-open');
+    attModal.setAttribute('aria-hidden', 'true');
+  };
+
+  const syncRowAttachmentCount = (postId, count) => {
+    const btn = document.querySelector(`[data-att-count-btn="${postId}"]`);
+    if (btn) {
+      btn.textContent = count > 0 ? `附件(${count})` : '附件';
+    }
   };
 
   const renderAttachmentsList = (items) => {
     if (!attBody) return;
+    if (activeAttPostId) {
+      syncRowAttachmentCount(activeAttPostId, Array.isArray(items) ? items.length : 0);
+    }
     if (!items || items.length === 0) {
       attBody.innerHTML =
         '<div class="sb-empty font-hand">此篇文章暂无上传附件；在编辑页粘贴截图或拖拽文件即可自动入库。</div>';
@@ -142,7 +153,8 @@ function initAdminPosts() {
       attTitle.innerHTML = `<i class="ph ph-paperclip" aria-hidden="true"></i> 附件管理：${escapeHtml(postTitle)}`;
     }
     attBody.innerHTML = '<div class="sb-empty font-hand">正在读取附件清单...</div>';
-    attModal.classList.add('open');
+    attModal.classList.add('is-open');
+    attModal.setAttribute('aria-hidden', 'false');
 
     const res = await apiJson(
       `/api/admin/posts/attachments/list?post_id=${encodeURIComponent(String(postId))}`,
@@ -368,7 +380,7 @@ function initAdminPosts() {
   });
 
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && attModal && attModal.classList.contains('open')) {
+    if (e.key === 'Escape' && attModal && attModal.classList.contains('is-open')) {
       closeAttModal();
     }
   });

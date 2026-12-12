@@ -2,7 +2,7 @@
  * 零依赖安全 Markdown 渲染器（专为 Cloudflare Workers + 岁月古风排版定制）
  * - 自动转义原始 HTML，彻底免疫 XSS；严控链接与图片协议
  * - 支持标题锚点（供目录跟随高亮）、GFM 表格、任务清单、引用、分割线、围栏代码块（带复制按钮）
- * - 支持图片「展卷候墨」宣纸骨架外框包装，供前台优雅渐显与点击全屏看图
+ * - 输出类名严格与 03-components.css 对齐（.sy-article-img-wrap / .code-lang-tag / .table-scroll-wrap / .task-list）
  */
 
 export interface TocHeading {
@@ -64,10 +64,11 @@ function renderImageHtml(alt: string, rawUrl: string, title?: string): string {
   if (!safeSrc) return escapeHtml(alt);
   const safeAlt = escapeHtml(alt);
   const titleAttr = title ? ` title="${escapeHtml(title)}"` : '';
-  const caption = alt.trim()
-    ? `<figcaption class="sy-img-caption">${safeAlt}</figcaption>`
+  const captionText = (title || alt || '').trim();
+  const caption = captionText
+    ? `<figcaption class="image-caption">${escapeHtml(captionText)}</figcaption>`
     : '';
-  return `<figure class="sy-img-figure"><span class="sy-img-stage is-loading"><span class="sy-img-skeleton" aria-hidden="true"><span class="sy-img-skeleton-text">展卷候墨</span></span><img src="${safeSrc}" alt="${safeAlt}"${titleAttr} loading="lazy" decoding="async" data-lightbox="post-img"></span>${caption}</figure>`;
+  return `<figure><span class="sy-article-img-wrap sy-img-stage is-loading"><img src="${safeSrc}" alt="${safeAlt}"${titleAttr} loading="lazy" decoding="async" data-lightbox="post-img"></span>${caption}</figure>`;
 }
 
 /** 行内语法渲染：行内代码保护 → 图片 → 链接 → 粗斜体/删除线 → 自动链接 */
@@ -209,13 +210,12 @@ export function renderMarkdown(markdown: string): RenderedMarkdown {
   while (i < lines.length) {
     const line = lines[i];
 
-    // 空行
     if (/^\s*$/.test(line)) {
       i++;
       continue;
     }
 
-    // 1. 围栏代码块
+    // 1. 围栏代码块（类名对齐 03-components.css: .code-block-wrap / .code-lang-tag / .code-copy-btn）
     const fenceMatch = line.match(/^\s*(`{3,}|~{3,})\s*([^\s`~]*)/);
     if (fenceMatch) {
       const fenceChar = fenceMatch[1][0];
@@ -230,15 +230,15 @@ export function renderMarkdown(markdown: string): RenderedMarkdown {
       }
       if (i < lines.length) i++;
       const codeHtml = escapeHtml(codeLines.join('\n'));
-      const langLabel = lang ? `<span class="code-lang">${escapeHtml(lang)}</span>` : '';
+      const langLabel = lang ? `<span class="code-lang-tag">${escapeHtml(lang)}</span>` : '';
       const langClass = lang ? ` class="language-${escapeHtml(lang)}"` : '';
       out.push(
-        `<div class="code-block-wrap"><div class="code-block-head">${langLabel}<button type="button" class="code-copy-btn" data-action="copy-code"><i class="ph ph-copy" aria-hidden="true"></i> 复制</button></div><pre><code${langClass}>${codeHtml}</code></pre></div>`
+        `<div class="code-block-wrap">${langLabel}<button type="button" class="code-copy-btn" data-action="copy-code"><i class="ph ph-copy" aria-hidden="true"></i> 复制</button><pre><code${langClass}>${codeHtml}</code></pre></div>`
       );
       continue;
     }
 
-    // 2. 标题 H1–H6
+    // 2. 标题 H1–H6（为 H2/H3/H4 生成目录锚点，H1 作为文内主标同样赋锚点）
     const hMatch = line.match(/^\s{0,3}(#{1,6})\s+(.+?)\s*#*\s*$/);
     if (hMatch) {
       const level = hMatch[1].length;
@@ -275,7 +275,7 @@ export function renderMarkdown(markdown: string): RenderedMarkdown {
       continue;
     }
 
-    // 5. GFM 表格
+    // 5. GFM 表格（类名对齐 .table-scroll-wrap / .text-center / .text-right）
     if (line.includes('|') && i + 1 < lines.length && isTableSeparator(lines[i + 1])) {
       const headers = splitTableRow(line);
       const aligns = parseTableAligns(lines[i + 1]);
@@ -288,7 +288,7 @@ export function renderMarkdown(markdown: string): RenderedMarkdown {
       const thHtml = headers
         .map((cell, idx) => {
           const al = aligns[idx];
-          const cls = al ? ` class="ta-${al}"` : '';
+          const cls = al === 'center' || al === 'right' ? ` class="text-${al}"` : '';
           return `<th${cls}>${renderInline(cell)}</th>`;
         })
         .join('');
@@ -297,31 +297,33 @@ export function renderMarkdown(markdown: string): RenderedMarkdown {
           const tds = headers
             .map((_h, idx) => {
               const al = aligns[idx];
-              const cls = al ? ` class="ta-${al}"` : '';
+              const cls = al === 'center' || al === 'right' ? ` class="text-${al}"` : '';
               return `<td${cls}>${renderInline(row[idx] ?? '')}</td>`;
             })
             .join('');
           return `<tr>${tds}</tr>`;
         })
         .join('');
-      out.push(`<div class="md-table-wrap"><table><thead><tr>${thHtml}</tr></thead><tbody>${bodyHtml}</tbody></table></div>`);
+      out.push(
+        `<div class="table-scroll-wrap"><table><thead><tr>${thHtml}</tr></thead><tbody>${bodyHtml}</tbody></table></div>`
+      );
       continue;
     }
 
-    // 6. 无序/有序列表（含任务清单 - [ ] / - [x]）
+    // 6. 无序/有序列表（含任务清单 - [ ] / - [x]，对齐 .task-list / .task-item / .task-box / .task-done）
     const ulMatch = line.match(/^\s*([-*+])\s+(.+)$/);
     const olMatch = line.match(/^\s*(\d+)\.\s+(.+)$/);
     if (ulMatch || olMatch) {
       const isOrdered = Boolean(olMatch);
       const tag = isOrdered ? 'ol' : 'ul';
       const items: string[] = [];
+      let hasTaskItem = false;
       while (i < lines.length) {
         const cur = lines[i];
         const m = isOrdered ? cur.match(/^\s*\d+\.\s+(.+)$/) : cur.match(/^\s*[-*+]\s+(.+)$/);
         if (!m) break;
         let itemText = m[1];
         i++;
-        // 续行缩进合并
         while (
           i < lines.length &&
           !/^\s*$/.test(lines[i]) &&
@@ -333,15 +335,17 @@ export function renderMarkdown(markdown: string): RenderedMarkdown {
         }
         const taskMatch = !isOrdered ? itemText.match(/^\[([ xX])\]\s+([\s\S]+)$/) : null;
         if (taskMatch) {
+          hasTaskItem = true;
           const checked = taskMatch[1].toLowerCase() === 'x';
           items.push(
-            `<li class="md-task-item"><input type="checkbox" disabled${checked ? ' checked' : ''}><span>${renderInline(taskMatch[2])}</span></li>`
+            `<li class="task-item${checked ? ' task-done' : ''}"><span class="task-box" aria-hidden="true"></span><span>${renderInline(taskMatch[2])}</span></li>`
           );
         } else {
           items.push(`<li>${renderInline(itemText)}</li>`);
         }
       }
-      out.push(`<${tag}>${items.join('')}</${tag}>`);
+      const listCls = !isOrdered && hasTaskItem ? ' class="task-list"' : '';
+      out.push(`<${tag}${listCls}>${items.join('')}</${tag}>`);
       continue;
     }
 
@@ -354,7 +358,7 @@ export function renderMarkdown(markdown: string): RenderedMarkdown {
     const rawPara = pLines.join('\n').trim();
     if (!rawPara) continue;
     const rendered = renderInline(rawPara);
-    if (/^<figure class="sy-img-figure">[\s\S]*<\/figure>$/.test(rendered.trim())) {
+    if (/^<figure>[\s\S]*<\/figure>$/.test(rendered.trim())) {
       out.push(rendered);
     } else {
       out.push(`<p>${rendered}</p>`);
@@ -364,13 +368,28 @@ export function renderMarkdown(markdown: string): RenderedMarkdown {
   return { html: out.join('\n'), toc };
 }
 
-/** 从已渲染 HTML 提取目录节点（兼容直接读 content_html） */
+/** 检测已缓存的 content_html 是否使用了阶段 3 初版的旧类名，用于触发实时重渲染兼容 */
+export function hasLegacyMarkdownClasses(html: string): boolean {
+  if (!html) return true;
+  return (
+    html.includes('sy-img-figure') ||
+    html.includes('sy-img-skeleton') ||
+    html.includes('sy-img-caption') ||
+    html.includes('code-block-head') ||
+    html.includes('code-lang-badge') ||
+    html.includes('md-table-wrap') ||
+    html.includes('md-task-list') ||
+    html.includes('md-task-item')
+  );
+}
+
+/** 从已渲染 HTML 提取目录节点（修复 m[3] 标题文本提取） */
 export function extractTocFromHtml(html: string): TocHeading[] {
   const toc: TocHeading[] = [];
   const re = /<h([1-4])\s+id="(sec-\d+)">([\s\S]*?)<\/h\1>/gi;
   let m: RegExpExecArray | null;
   while ((m = re.exec(html || '')) !== null) {
-    const text = stripTags(m[2]);
+    const text = stripTags(m[3]);
     if (text) {
       toc.push({
         level: Number(m[1]),

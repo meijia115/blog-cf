@@ -1,13 +1,13 @@
 /**
  * 前台文章归档时间轴路由：GET /archive
- * 按时间倒序汇聚日志【志】与公开相册【影】，标注干支卷名与古代十二时辰
+ * 按时间倒序汇聚日志【志】与公开相册【影】，按年→日分组并标注古代十二时辰（与旧版 PHP archive.php 一致）
  */
 import { Hono } from 'hono';
 import type { AppEnv } from '../../types';
-import { buildVolumeMap, getZonedParts, parseUtcDate, utcNowSql } from '../../lib/lunar';
+import { getZonedParts, parseUtcDate, utcNowSql } from '../../lib/lunar';
 import { moduleName, pageTitle } from '../../lib/settings';
 import { FrontLayout } from '../../views/layouts/front';
-import { ArchivePage, type ArchiveEntry } from '../../views/front/archive';
+import { ArchivePage, type ArchiveEntry, type YearStat } from '../../views/front/archive';
 
 export const archiveFrontRoute = new Hono<AppEnv>();
 
@@ -70,6 +70,8 @@ archiveFrontRoute.get('/archive', async (c) => {
         }>(),
     ]);
 
+    const pad = (n: number) => String(n).padStart(2, '0');
+
     for (const p of postRes.results || []) {
       const dt = parseUtcDate(p.published_at) || new Date();
       const parts = getZonedParts(dt, settings.timezone);
@@ -78,38 +80,45 @@ archiveFrontRoute.get('/archive', async (c) => {
         id: p.id,
         title: p.title,
         href: `/post/${p.id}`,
-        category: p.category_name || moduleName(settings, 'posts'),
         visibility: p.visibility,
-        isPinned: Number(p.is_pinned) === 1,
         year: parts.year,
         month: parts.month,
         day: parts.day,
         hour: parts.hour,
-        dateStr: p.published_at,
+        exactTime: `${pad(parts.hour)}:${pad(parts.minute)}`,
+        hasTime: true,
+        monthOnly: false,
         sortKey: p.published_at || '',
       });
       postCount++;
     }
 
     for (const a of albumRes.results || []) {
-      const rawDate = a.album_date
-        ? `${a.album_date} 12:00:00`
+      const rawAlbumDate = (a.album_date || '').trim();
+      const isMonthOnly = /^\d{4}-\d{2}$/.test(rawAlbumDate);
+      const rawDate = rawAlbumDate
+        ? isMonthOnly
+          ? `${rawAlbumDate}-01 12:00:00`
+          : /^\d{4}-\d{2}-\d{2}$/.test(rawAlbumDate)
+            ? `${rawAlbumDate} 12:00:00`
+            : rawAlbumDate
         : a.created_at || now;
       const dt = parseUtcDate(rawDate) || new Date();
       const parts = getZonedParts(dt, settings.timezone);
+      const hasTime = !rawAlbumDate && Boolean(a.created_at);
       entries.push({
         kind: 'album',
         id: a.id,
         title: a.title,
         href: `/album/${encodeURIComponent(a.slug)}`,
-        category: a.category_name || moduleName(settings, 'albums'),
         visibility: a.visibility,
-        photoCount: Number(a.photo_count || 0),
         year: parts.year,
         month: parts.month,
-        day: parts.day,
+        day: isMonthOnly ? 0 : parts.day,
         hour: parts.hour,
-        dateStr: rawDate,
+        exactTime: hasTime ? `${pad(parts.hour)}:${pad(parts.minute)}` : '',
+        hasTime,
+        monthOnly: isMonthOnly,
         sortKey: rawDate,
       });
       albumCount++;
@@ -122,7 +131,16 @@ archiveFrontRoute.get('/archive', async (c) => {
   }
 
   const years = Array.from(new Set(entries.map((e) => e.year))).sort((a, b) => b - a);
-  const volumeMap = buildVolumeMap(years);
+  const yearStats: Record<number, YearStat> = {};
+  for (const e of entries) {
+    if (!yearStats[e.year]) yearStats[e.year] = { posts: 0, albums: 0 };
+    if (e.kind === 'album') yearStats[e.year].albums++;
+    else yearStats[e.year].posts++;
+  }
+
+  const nowParts = getZonedParts(new Date(), settings.timezone);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const today = `${nowParts.year}-${pad(nowParts.month)}-${pad(nowParts.day)}`;
 
   return c.html(
     <FrontLayout
@@ -142,9 +160,10 @@ archiveFrontRoute.get('/archive', async (c) => {
         settings={settings}
         entries={entries}
         years={years}
+        yearStats={yearStats}
         postCount={postCount}
         albumCount={albumCount}
-        volumeMap={volumeMap}
+        today={today}
       />
     </FrontLayout>
   );

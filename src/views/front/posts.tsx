@@ -5,18 +5,37 @@ import {
   cnGanzhi,
   cnMonth,
   cnMonthSeason,
+  cnPage,
   cnYear,
   getZonedParts,
   parseUtcDate,
 } from '../../lib/lunar';
 import { moduleName, moduleSubtitle } from '../../lib/settings';
-import { Pagination } from '../partials/pagination';
 import { EncryptModal } from '../partials/encrypt-modal';
 
-export interface PostListItem extends PostRow {
-  category_name?: string | null;
-  category_slug?: string | null;
-  is_unlocked?: boolean;
+export interface PostListItem
+  extends Pick<
+    PostRow,
+    | 'id'
+    | 'category_id'
+    | 'title'
+    | 'excerpt'
+    | 'tags'
+    | 'status'
+    | 'visibility'
+    | 'password_hash'
+    | 'is_pinned'
+    | 'weather'
+    | 'mood'
+    | 'views'
+    | 'comment_count'
+    | 'published_at'
+    | 'created_at'
+    | 'updated_at'
+  > {
+  category_name: string | null;
+  category_slug: string | null;
+  is_unlocked: boolean;
 }
 
 export interface CategoryWithCount extends CategoryRow {
@@ -29,6 +48,7 @@ export interface PostsPageProps {
   categories: CategoryWithCount[];
   totalCount: number;
   allPublishedCount: number;
+  hasUncat: boolean;
   page: number;
   totalPages: number;
   currentCatSlug: string;
@@ -38,60 +58,29 @@ export interface PostsPageProps {
   isAdmin: boolean;
 }
 
-interface MonthGroup {
+interface MonthBucket {
   month: number;
-  items: PostListItem[];
+  items: Array<{ post: PostListItem; day: number }>;
 }
 
-interface YearGroup {
+interface YearBucket {
   year: number;
-  volume: string;
-  ganzhi: string;
-  count: number;
-  months: MonthGroup[];
+  total: number;
+  months: MonthBucket[];
 }
 
-function groupPostsByYearMonth(
-  posts: PostListItem[],
-  timeZone: string,
-  volumeMap: Record<number, string>
-): YearGroup[] {
-  const yearMap = new Map<number, Map<number, PostListItem[]>>();
-  for (const post of posts) {
-    const dt = parseUtcDate(post.published_at || post.created_at) || new Date();
-    const parts = getZonedParts(dt, timeZone);
-    let mMap = yearMap.get(parts.year);
-    if (!mMap) {
-      mMap = new Map<number, PostListItem[]>();
-      yearMap.set(parts.year, mMap);
-    }
-    const list = mMap.get(parts.month) || [];
-    list.push(post);
-    mMap.set(parts.month, list);
-  }
-
-  const years = Array.from(yearMap.keys()).sort((a, b) => b - a);
-  return years.map((y) => {
-    const mMap = yearMap.get(y)!;
-    const months = Array.from(mMap.keys())
-      .sort((a, b) => b - a)
-      .map((m) => ({ month: m, items: mMap.get(m)! }));
-    const count = months.reduce((acc, m) => acc + m.items.length, 0);
-    return {
-      year: y,
-      volume: volumeMap[y] || '卷一',
-      ganzhi: cnGanzhi(y),
-      count,
-      months,
-    };
-  });
+function buildFilterQuery(q: string, tag: string, page?: number): string {
+  const qs = new URLSearchParams();
+  if (q) qs.set('q', q);
+  if (tag) qs.set('tag', tag);
+  if (page && page > 1) qs.set('page', String(page));
+  const s = qs.toString();
+  return s ? `?${s}` : '';
 }
 
-function formatDayBadge(rawSql: string, timeZone: string): string {
-  const dt = parseUtcDate(rawSql);
-  if (!dt) return '';
-  const p = getZonedParts(dt, timeZone);
-  return cnDay(p.day);
+function buildPageUrl(catSlug: string, q: string, tag: string, page?: number): string {
+  const base = catSlug ? `/posts/category/${encodeURIComponent(catSlug)}` : '/posts';
+  return `${base}${buildFilterQuery(q, tag, page)}`;
 }
 
 export const PostsPage: FC<PostsPageProps> = ({
@@ -99,7 +88,7 @@ export const PostsPage: FC<PostsPageProps> = ({
   posts,
   categories,
   totalCount,
-  allPublishedCount,
+  hasUncat,
   page,
   totalPages,
   currentCatSlug,
@@ -111,250 +100,285 @@ export const PostsPage: FC<PostsPageProps> = ({
   const pageHeading = moduleName(settings, 'posts');
   const pageSub = moduleSubtitle(settings, 'posts');
 
-  const pinnedPosts = posts.filter((p) => Number(p.is_pinned) === 1);
-  const regularPosts = posts.filter((p) => Number(p.is_pinned) !== 1);
-  const yearGroups = groupPostsByYearMonth(regularPosts, settings.timezone, volumeMap);
+  // 按年份 → 月份聚合为古书目录结构（置顶文章自然融入所属年月组，不另拆区块）
+  const yearMap = new Map<number, Map<number, Array<{ post: PostListItem; day: number }>>>();
+  for (const post of posts) {
+    const dt = parseUtcDate(post.published_at || post.created_at) || new Date();
+    const parts = getZonedParts(dt, settings.timezone);
+    let mMap = yearMap.get(parts.year);
+    if (!mMap) {
+      mMap = new Map();
+      yearMap.set(parts.year, mMap);
+    }
+    let list = mMap.get(parts.month);
+    if (!list) {
+      list = [];
+      mMap.set(parts.month, list);
+    }
+    list.push({ post, day: parts.day });
+  }
 
-  const buildPageHref = (targetPage: number): string => {
-    const base = currentCatSlug
-      ? `/posts/category/${encodeURIComponent(currentCatSlug)}`
-      : '/posts';
-    const qs = new URLSearchParams();
-    if (searchQuery) qs.set('q', searchQuery);
-    if (currentTag) qs.set('tag', currentTag);
-    if (targetPage > 1) qs.set('page', String(targetPage));
-    const qStr = qs.toString();
-    return qStr ? `${base}?${qStr}` : base;
-  };
+  const yearBuckets: YearBucket[] = Array.from(yearMap.entries())
+    .sort((a, b) => b[0] - a[0])
+    .map(([year, mMap]) => {
+      const months: MonthBucket[] = Array.from(mMap.entries())
+        .sort((a, b) => b[0] - a[0])
+        .map(([month, items]) => ({ month, items }));
+      const total = months.reduce((acc, m) => acc + m.items.length, 0);
+      return { year, total, months };
+    });
 
-  const renderEntryCard = (post: PostListItem, showPinnedBadge = false) => {
-    const isEncrypted = post.visibility === 'password' && !post.is_unlocked && !isAdmin;
-    const isPrivate = post.visibility === 'private';
-    const tagList = (post.tags || '')
-      .split(',')
-      .map((t) => t.trim())
-      .filter(Boolean)
-      .slice(0, 4);
+  const firstYear = yearBuckets.length > 0 ? yearBuckets[0].year : 0;
+  const searchFormAction = currentCatSlug
+    ? `/posts/category/${encodeURIComponent(currentCatSlug)}`
+    : '/posts';
+  const showUncatLink = hasUncat || currentCatSlug === 'uncategorized';
 
-    return (
-      <article class="post-book-item">
-        <div class="post-book-row">
-          <div class="post-book-main">
-            <a
-              href={`/post/${post.id}`}
-              class="post-book-link"
-              data-encrypted={isEncrypted ? '1' : undefined}
-              data-post-id={isEncrypted ? String(post.id) : undefined}
-              data-post-title={isEncrypted ? post.title : undefined}
-            >
-              {showPinnedBadge && Number(post.is_pinned) === 1 && (
-                <span class="post-pin-badge" title="置顶文章">
-                  <i class="ph ph-push-pin" aria-hidden="true" /> 置顶
-                </span>
-              )}
-              {post.visibility === 'password' && (
-                <span
-                  class={`post-status-icon is-lock${post.is_unlocked ? ' is-unlocked' : ''}`}
-                  title={post.is_unlocked ? '已解锁加密文章' : '密码保护，点击输入口令'}
-                >
-                  <i class={`ph ${post.is_unlocked ? 'ph-lock-open' : 'ph-lock-key'}`} aria-hidden="true" />
-                </span>
-              )}
-              {isPrivate && (
-                <span class="post-status-icon is-private" title="仅主人可见">
-                  <i class="ph ph-eye-slash" aria-hidden="true" />
-                </span>
-              )}
-              <span class="post-book-title font-serif">{post.title}</span>
-            </a>
-
-            {!isEncrypted && post.excerpt && (
-              <p class="post-book-excerpt font-hand">{post.excerpt}</p>
-            )}
-            {isEncrypted && (
-              <p class="post-book-excerpt is-locked font-hand">
-                此篇已加封口令，点击标题输入口令即可启封阅览。
-              </p>
-            )}
-
-            <div class="post-book-meta">
-              {post.category_name && (
-                <a
-                  href={`/posts/category/${encodeURIComponent(post.category_slug || '')}`}
-                  class="post-meta-cat"
-                >
-                  {post.category_name}
-                </a>
-              )}
-              {post.weather && <span class="post-meta-chip">{post.weather}</span>}
-              {post.mood && <span class="post-meta-chip is-mood">{post.mood}</span>}
-              {tagList.map((tg) => (
-                <a href={`/posts?tag=${encodeURIComponent(tg)}`} class="post-meta-tag">
-                  #{tg}
-                </a>
-              ))}
-              {Number(post.views || 0) > 0 && (
-                <span class="post-meta-views">
-                  <i class="ph ph-eye" aria-hidden="true" /> {post.views}
-                </span>
-              )}
-            </div>
-          </div>
-
-          <time class="post-book-day font-serif" dateTime={post.published_at}>
-            {formatDayBadge(post.published_at || post.created_at, settings.timezone)}
-          </time>
-        </div>
-      </article>
-    );
-  };
+  const pageNumbers: number[] = [];
+  for (let p = 1; p <= totalPages; p++) {
+    if (p === 1 || p === totalPages || Math.abs(p - page) <= 2) {
+      pageNumbers.push(p);
+    }
+  }
 
   return (
-    <main class="book-main tex-paper">
-      <span class="watermark watermark-tl" aria-hidden="true">志</span>
-      <span class="watermark watermark-br" aria-hidden="true">卷</span>
-
-      <header class="page-header page-layer">
-        <div class="page-header-title">
-          <h2>{pageHeading}</h2>
-          <p>{pageSub}</p>
-        </div>
-        <div class="page-header-seal">
-          <span class="seal-bg-text" aria-hidden="true">Journal</span>
-          <div class="seal-icon hero-seal-lg seal-tilt-posts" aria-hidden="true">
-            文
+    <main class="book-main tex-paper posts-main">
+      <div class="posts-body page-layer">
+        <header class="page-header">
+          <div class="page-header-title">
+            <h2>{pageHeading}</h2>
+            <p>{pageSub}</p>
           </div>
-        </div>
-      </header>
+          <div class="page-header-seal">
+            <span class="seal-bg-text" aria-hidden="true">Journal</span>
+            <div class="seal-icon seal-tilt-posts" aria-hidden="true">
+              录
+            </div>
+          </div>
+        </header>
 
-      <section class="posts-toolbar page-layer" aria-label="日志筛选与检索">
+        {/* 单行古风分类索引 + 极简底虚线搜索框（与旧版 PHP posts.php 完全一致） */}
         <div class="filter-bar">
-          <a href="/posts" class={`filter-btn${!currentCatSlug ? ' active' : ''}`}>
-            全部 <span class="filter-count">{allPublishedCount}</span>
-          </a>
-          {categories.map((cat) => (
+          <div class="filter-group">
+            <span class="filter-label">分类索引：</span>
             <a
-              href={`/posts/category/${encodeURIComponent(cat.slug)}`}
-              class={`filter-btn${currentCatSlug === cat.slug ? ' active' : ''}`}
+              class={`index-link${!currentCatSlug ? ' active' : ''}`}
+              href={buildPageUrl('', searchQuery, currentTag)}
             >
-              {cat.name} <span class="filter-count">{cat.post_count}</span>
+              全部
             </a>
-          ))}
+            {categories.map((cat) => (
+              <>
+                <span class="filter-separator" aria-hidden="true">/</span>
+                <a
+                  class={`index-link${currentCatSlug === cat.slug ? ' active' : ''}`}
+                  href={buildPageUrl(cat.slug, searchQuery, currentTag)}
+                >
+                  {cat.name}
+                </a>
+              </>
+            ))}
+            {showUncatLink && (
+              <>
+                <span class="filter-separator" aria-hidden="true">/</span>
+                <a
+                  class={`index-link${currentCatSlug === 'uncategorized' ? ' active' : ''}`}
+                  href={buildPageUrl('uncategorized', searchQuery, currentTag)}
+                >
+                  未分类
+                </a>
+              </>
+            )}
+          </div>
+
+          <form class="front-search-form" method="get" action={searchFormAction}>
+            {currentTag && <input type="hidden" name="tag" value={currentTag} />}
+            <i class="ph ph-magnifying-glass front-search-icon" aria-hidden="true" />
+            <input
+              type="search"
+              name="q"
+              value={searchQuery}
+              placeholder="检索往事..."
+              class="vintage-search"
+              maxlength={50}
+              aria-label="检索文章"
+            />
+          </form>
         </div>
 
-        <form
-          class="vintage-search"
-          method="get"
-          action={currentCatSlug ? `/posts/category/${encodeURIComponent(currentCatSlug)}` : '/posts'}
-        >
-          {currentTag && <input type="hidden" name="tag" value={currentTag} />}
-          <input
-            type="search"
-            name="q"
-            value={searchQuery}
-            placeholder="寻字觅句，搜标题、正文或标签..."
-            aria-label="搜索文章"
-          />
-          {searchQuery && (
-            <a
-              href={
-                currentCatSlug
-                  ? `/posts/category/${encodeURIComponent(currentCatSlug)}${currentTag ? `?tag=${encodeURIComponent(currentTag)}` : ''}`
-                  : `/posts${currentTag ? `?tag=${encodeURIComponent(currentTag)}` : ''}`
-              }
-              class="vintage-search-clear"
-              aria-label="清除搜索"
-            >
-              <i class="ph ph-x" aria-hidden="true" />
-            </a>
-          )}
-          <button type="submit" class="vintage-search-btn" aria-label="搜索">
-            <i class="ph ph-magnifying-glass" aria-hidden="true" />
-          </button>
-        </form>
-      </section>
+        {(searchQuery || currentTag) && (
+          <p class="posts-filter-summary font-hand">
+            {currentTag && (
+              <>
+                <span>
+                  标签{' '}
+                  <span class="post-tag-chip active">
+                    <i class="ph ph-tag" aria-hidden="true" /> {currentTag}
+                  </span>
+                </span>
+                <a
+                  class="posts-filter-clear"
+                  href={buildPageUrl(currentCatSlug, searchQuery, '')}
+                >
+                  清除标签
+                </a>
+              </>
+            )}
+            {searchQuery && (
+              <>
+                <span>检索「{searchQuery}」</span>
+                <a
+                  class="posts-filter-clear"
+                  href={buildPageUrl(currentCatSlug, '', currentTag)}
+                >
+                  清除检索
+                </a>
+              </>
+            )}
+            <span>，共得 {totalCount} 篇。</span>
+          </p>
+        )}
 
-      {(currentTag || searchQuery) && (
-        <div class="posts-active-filter page-layer font-hand">
-          <span>
-            当前筛选：
-            {currentTag && <strong class="filter-pill">标签 #{currentTag}</strong>}
-            {searchQuery && <strong class="filter-pill">关键词「{searchQuery}」</strong>}
-            ，共寻得 {totalCount} 篇
-          </span>
-          <a
-            href={currentCatSlug ? `/posts/category/${encodeURIComponent(currentCatSlug)}` : '/posts'}
-            class="filter-reset-link"
-          >
-            <i class="ph ph-arrow-counter-clockwise" aria-hidden="true" /> 清除筛选
-          </a>
-        </div>
-      )}
-
-      <div class="posts-catalog page-layer">
-        {posts.length === 0 ? (
+        {yearBuckets.length === 0 ? (
           <div class="empty-state font-hand">
-            <i class="ph ph-feather" aria-hidden="true" />
-            <p>{searchQuery || currentTag ? '未寻得匹配篇章，不妨换个词再翻翻。' : '书页尚空，静待主人落笔。'}</p>
+            <p class="empty-text">
+              {searchQuery || currentTag ? '未寻得相关文字。' : '书页尚空，静待落笔。'}
+            </p>
           </div>
         ) : (
-          <>
-            {pinnedPosts.length > 0 && (
-              <section class="posts-pinned-section" aria-label="置顶篇章">
-                <div class="posts-pinned-head">
-                  <span class="font-serif">
-                    <i class="ph ph-push-pin" aria-hidden="true" /> 卷首置顶
-                  </span>
-                </div>
-                <div class="posts-month-list">
-                  {pinnedPosts.map((post) => renderEntryCard(post, true))}
-                </div>
-              </section>
-            )}
+          yearBuckets.map((yb) => {
+            const isFirst = yb.year === firstYear;
+            const volLabel = volumeMap[yb.year] || '卷一';
+            return (
+              <details open={isFirst} class="posts-year-details">
+                <summary>
+                  <div class={`section-header posts-year-header${isFirst ? '' : ' is-archived'}`}>
+                    <i class="ph ph-caret-right icon-arrow" aria-hidden="true" />
+                    <span class="posts-year-title font-serif">
+                      {volLabel} · {cnYear(yb.year)}年
+                    </span>
+                    <span class="year-ganzhi font-serif">{cnGanzhi(yb.year)}年</span>
+                    <span class="section-count font-hand">(共 {yb.total} 篇)</span>
+                  </div>
+                </summary>
 
-            {yearGroups.map((yg) => (
-              <section class="year-volume" data-year-volume={String(yg.year)}>
-                <button
-                  type="button"
-                  class="year-volume-head"
-                  data-action="toggle-volume"
-                  aria-expanded="true"
-                >
-                  <span class="year-volume-title font-serif">
-                    <span class="year-vol-tag">{yg.volume}</span>
-                    <span class="year-vol-dot" aria-hidden="true">·</span>
-                    <span>{cnYear(yg.year)}年</span>
-                    <span class="year-vol-gz font-hand">{yg.ganzhi}年</span>
-                  </span>
-                  <span class="year-volume-right font-hand">
-                    <span>{yg.count} 篇</span>
-                    <i class="ph ph-caret-down year-volume-caret" aria-hidden="true" />
-                  </span>
-                </button>
+                <div class="year-section-month">
+                  {yb.months.map((mb) => (
+                    <div class="month-group">
+                      <h4 class="entry-month">{cnMonthSeason(mb.month)}</h4>
+                      <ul class="journal-list">
+                        {mb.items.map(({ post, day }) => {
+                          const catName = post.category_name || '未分类';
+                          const needModalUnlock =
+                            post.visibility === 'password' && !post.is_unlocked && !isAdmin;
+                          const itemCls = [
+                            'journal-entry',
+                            isFirst ? '' : 'is-archived',
+                            post.visibility === 'password' ? 'entry-encrypted' : '',
+                            post.visibility === 'private' ? 'entry-private' : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' ');
 
-                <div class="year-volume-body">
-                  {yg.months.map((mg) => (
-                    <div class="month-chapter">
-                      <h3 class="month-chapter-head font-serif">
-                        <span class="month-chapter-name">{cnMonth(mg.month)}</span>
-                        <span class="month-chapter-season font-hand">
-                          {cnMonthSeason(mg.month)}
-                        </span>
-                        <span class="month-chapter-line" aria-hidden="true" />
-                      </h3>
-                      <div class="posts-month-list">
-                        {mg.items.map((post) => renderEntryCard(post, false))}
-                      </div>
+                          return (
+                            <li class={itemCls} data-category={catName}>
+                              <a
+                                href={`/post/${post.id}`}
+                                class="journal-entry-link"
+                                data-encrypted={needModalUnlock ? '1' : undefined}
+                                data-post-id={String(post.id)}
+                                data-post-title={post.title}
+                              >
+                                <span class="journal-entry-title-wrap">
+                                  <span class="category-tag">【{catName}】</span>
+                                  <span class="entry-title-text" title={post.title}>
+                                    {post.title}
+                                  </span>
+                                  {Number(post.is_pinned) === 1 && (
+                                    <i
+                                      class="ph-fill ph-push-pin status-icon status-pin"
+                                      title="置顶"
+                                      aria-label="置顶"
+                                    />
+                                  )}
+                                  {post.visibility === 'password' && (
+                                    <i
+                                      class="ph ph-lock-key status-icon status-lock-key"
+                                      title="加密内容"
+                                      aria-label="加密内容"
+                                    />
+                                  )}
+                                  {post.visibility === 'private' && (
+                                    <i
+                                      class="ph ph-eye-slash status-icon status-private"
+                                      title="仅自己可见"
+                                      aria-label="仅自己可见"
+                                    />
+                                  )}
+                                </span>
+                                <span class="toc-leader" aria-hidden="true" />
+                                <span
+                                  class={`journal-entry-date font-serif${isFirst ? ' is-current' : ''}`}
+                                >
+                                  {cnMonth(mb.month)}
+                                  {cnDay(day)}
+                                </span>
+                              </a>
+                            </li>
+                          );
+                        })}
+                      </ul>
                     </div>
                   ))}
                 </div>
-              </section>
-            ))}
-
-            <Pagination page={page} totalPages={totalPages} buildHref={buildPageHref} />
-          </>
+              </details>
+            );
+          })
         )}
       </div>
+
+      {/* 古风中文大写数字分页（【 壹 】【 贰 】） */}
+      {totalPages > 1 && (
+        <nav class="pagination page-layer" aria-label="文章翻页">
+          <a
+            href={page > 1 ? buildPageUrl(currentCatSlug, searchQuery, currentTag, page - 1) : '#'}
+            class={`pagination-link${page <= 1 ? ' disabled' : ''}`}
+            aria-disabled={page <= 1 ? 'true' : undefined}
+          >
+            上一卷
+          </a>
+          {pageNumbers.map((num, idx) => {
+            const prev = idx > 0 ? pageNumbers[idx - 1] : 0;
+            return (
+              <>
+                {prev > 0 && num - prev > 1 && (
+                  <span class="pagination-ellipsis" aria-hidden="true">
+                    …
+                  </span>
+                )}
+                <a
+                  href={buildPageUrl(currentCatSlug, searchQuery, currentTag, num)}
+                  class={`pagination-link${num === page ? ' active' : ''}`}
+                  aria-current={num === page ? 'page' : undefined}
+                >
+                  {cnPage(num)}
+                </a>
+              </>
+            );
+          })}
+          <a
+            href={
+              page < totalPages
+                ? buildPageUrl(currentCatSlug, searchQuery, currentTag, page + 1)
+                : '#'
+            }
+            class={`pagination-link${page >= totalPages ? ' disabled' : ''}`}
+            aria-disabled={page >= totalPages ? 'true' : undefined}
+          >
+            下一卷
+          </a>
+        </nav>
+      )}
 
       <EncryptModal />
     </main>

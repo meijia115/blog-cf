@@ -1,6 +1,6 @@
 import type { FC } from 'hono/jsx';
 import type { CategoryRow, PostRow, SiteSettings } from '../../types';
-import { utcSqlToLocalDateTime } from '../../lib/lunar';
+import { utcNowSql, utcSqlToLocalDateTime } from '../../lib/lunar';
 import { safeJsonForScript } from '../../lib/markdown';
 
 export interface PostEditAttachment {
@@ -21,6 +21,7 @@ export interface PostEditPageProps {
   aiModel: string;
   storageLabel: string;
   storageMode: 's3' | 'r2_native' | 'none';
+  storageNotice?: string;
 }
 
 const WEATHER_PRESETS = ['晴朗', '多云', '微风', '小雨', '骤雨', '落雪', '秋凉', '月夜'];
@@ -36,15 +37,20 @@ export const PostEditPage: FC<PostEditPageProps> = ({
   aiModel,
   storageLabel,
   storageMode,
+  storageNotice,
 }) => {
   const isEdit = Boolean(post);
   const postId = post?.id ?? 0;
+  const nowSql = utcNowSql();
+  const isScheduled = Boolean(post && post.status === 'published' && post.published_at > nowSql);
   const pubLocal = post?.published_at
     ? utcSqlToLocalDateTime(post.published_at, settings.timezone)
-    : utcSqlToLocalDateTime(new Date().toISOString().slice(0, 19).replace('T', ' '), settings.timezone);
+    : utcSqlToLocalDateTime(nowSql, settings.timezone);
 
   const initData = safeJsonForScript({
     postId,
+    postStatus: post?.status || 'draft',
+    siteTimezone: settings.timezone,
     aiReady,
     aiModel,
     storageMode,
@@ -101,6 +107,24 @@ export const PostEditPage: FC<PostEditPageProps> = ({
           </button>
         </div>
       </header>
+
+      {/* 存储回退提醒（如文章存储绑定了 OpenList 而回退到内置 R2） */}
+      {storageNotice && (
+        <div class="info-banner font-hand" role="status">
+          <i class="ph ph-info" aria-hidden="true" />
+          <span>{storageNotice}</span>
+        </div>
+      )}
+
+      {/* 定时发布状态提醒 */}
+      {isScheduled && (
+        <div id="scheduled-publish-banner" class="scheduled-banner font-hand" role="status">
+          <i class="ph ph-clock-countdown" aria-hidden="true" />
+          <span>
+            定时发布已设定：本篇将于 <strong>{pubLocal.replace('T', ' ')}</strong>（{settings.timezone}）自动公开展示，此前仅主人可见。
+          </span>
+        </div>
+      )}
 
       {/* 2. 浏览器本机暂存防丢恢复横幅 */}
       <div id="draft-recovery-banner" class="recovery-banner hidden" role="status">
@@ -215,7 +239,7 @@ export const PostEditPage: FC<PostEditPageProps> = ({
                   type="button"
                   class="btn btn-outline btn-xs"
                   data-action="set-now-time"
-                  title="设为当前时刻"
+                  title="设为当前站点时刻"
                 >
                   此刻
                 </button>
@@ -250,7 +274,7 @@ export const PostEditPage: FC<PostEditPageProps> = ({
           <div class="form-grid-2">
             <div class="form-group">
               <label class="form-label" for="post-weather">
-                天气印章（墨蓝印）
+                天气印章（朱砂印）
               </label>
               <input
                 id="post-weather"
@@ -276,7 +300,7 @@ export const PostEditPage: FC<PostEditPageProps> = ({
 
             <div class="form-group">
               <label class="form-label" for="post-mood">
-                心情印章（朱砂印）
+                心情印章（青黛印）
               </label>
               <input
                 id="post-mood"
@@ -335,7 +359,7 @@ export const PostEditPage: FC<PostEditPageProps> = ({
               rows={2}
               class="form-input"
               maxLength={260}
-              placeholder="简述文章大意，展示在首页与岁月日志目录中..."
+              placeholder="简述文章大意，用于搜索引擎与文章提要..."
             >
               {post?.excerpt || ''}
             </textarea>
@@ -436,7 +460,7 @@ export const PostEditPage: FC<PostEditPageProps> = ({
           </div>
           <button
             type="button"
-            class="modal-close"
+            class="sy-dialog-close"
             data-action="close-ai-drawer"
             aria-label="关闭 AI 助手"
           >

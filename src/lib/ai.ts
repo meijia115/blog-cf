@@ -2,6 +2,7 @@
  * AI 写作助手核心客户端（零第三方依赖，原生 fetch）
  * 支持 Google Gemini API、Cloudflare Workers AI、OpenAI / DeepSeek / 自定义兼容网关
  * - 密钥经 AES-256-GCM 解密后仅存于本次请求内存
+ * - 对齐旧版 PHP AiClient.php：Gemini 使用驼峰 systemInstruction、过滤 thought 思考片段、不截断 maxOutputTokens
  * - 整理排版模式采用 [[SY_TOKEN_N]] 占位符严密保护代码块、行内代码、图片、链接与媒体标签
  */
 import type { SiteSettings } from '../types';
@@ -53,7 +54,7 @@ const DEFAULT_BASE_URLS: Record<AiProvider, string> = {
   custom: '',
 };
 
-const DEFAULT_MODELS: Record<AiProvider, string> = {
+export const DEFAULT_MODELS: Record<AiProvider, string> = {
   gemini: 'gemini-2.5-flash',
   openai: 'gpt-4o-mini',
   cloudflare: '@cf/meta/llama-3.1-8b-instruct',
@@ -68,12 +69,14 @@ const CLOUDFLARE_PRESET_MODELS: AiModelOption[] = [
   { id: '@cf/google/gemma-3-12b-it', label: 'Gemma 3 12B IT' },
 ];
 
+/** 只要开启开关且已配置密钥即可视为就绪（留空模型名时自动回落服务商默认模型） */
 export function isAiReady(settings: SiteSettings): boolean {
-  return (
-    settings.ai_enabled === '1' &&
-    Boolean((settings.ai_api_key_enc || '').trim()) &&
-    Boolean((settings.ai_model || '').trim())
-  );
+  return settings.ai_enabled === '1' && Boolean((settings.ai_api_key_enc || '').trim());
+}
+
+export function getEffectiveAiModel(settings: SiteSettings): string {
+  const provider = normalizeProvider(settings.ai_provider);
+  return (settings.ai_model || '').trim() || DEFAULT_MODELS[provider];
 }
 
 function normalizeProvider(raw?: string): AiProvider {
@@ -109,6 +112,18 @@ export function validateSafeApiUrl(rawUrl: string): string {
     throw new Error('出于安全限制，不允许将 AI 接口地址指向本机或内网地址');
   }
   return trimmed;
+}
+
+/** 清理 Gemini 基址：自动剥离用户误粘的 /models/... 与 :generateContent 尾巴 */
+function normalizeGeminiApiBase(rawBase: string): string {
+  let base = validateSafeApiUrl(rawBase || DEFAULT_BASE_URLS.gemini);
+  base = base.replace(/\/models\/[^/?#]+(?::[a-zA-Z]+)?$/i, '');
+  base = base.replace(/\/models$/i, '');
+  base = base.replace(/\/+$/, '');
+  if (/\/v1(?:beta)?$/i.test(base)) {
+    return base;
+  }
+  return `${base}/v1beta`;
 }
 
 export async function resolveAiConfig(
@@ -151,7 +166,7 @@ export async function resolveAiConfig(
 
 function assertAiCredentials(cfg: AiResolvedConfig, requireModel = true): void {
   if (!cfg.apiKey) {
-    throw new Error('请先填写并保存 AI API Key');
+    throw new Error('请先填写或保存 AI API Key');
   }
   if (cfg.provider === 'cloudflare' && !cfg.accountId) {
     throw new Error('使用 Cloudflare Workers AI 时请填写 Cloudflare Account ID');
@@ -186,7 +201,7 @@ async function fetchJsonWithTimeout(
     return { status: resp.status, ok: resp.ok, data, rawText };
   } catch (err) {
     if (err instanceof Error && err.name === 'AbortError') {
-      throw new Error('AI 接口响应超时，请稍后重试或检查网络连通性');
+      throw new Error('AI 接口响应超时，请稍后重试或检查网络/网关连通性');
     }
     throw new Error(`无法连接 AI 服务：${err instanceof Error ? err.message : String(err)}`);
   } finally {
@@ -194,22 +209,35 @@ async function fetchJsonWithTimeout(
   }
 }
 
-function extractApiError(status: number, data: unknown, rawText: string): string {
+function extractApiError(status: number, data: unknown, rawText: string, provider?: AiProvider): string {
+  let detail = '';
   if (data && typeof data === 'object') {
     const obj = data as Record<string, unknown>;
     const errObj = obj.error as Record<string, unknown> | string | undefined;
-    if (typeof errObj === 'string' && errObj) return `HTTP ${status}：${errObj}`;
-    if (errObj && typeof errObj === 'object' && typeof errObj.message === 'string') {
-      return `HTTP ${status}：${errObj.message}`;
-    }
-    if (Array.isArray(obj.errors) && obj.errors.length > 0) {
+    if (typeof errObj === 'string' && errObj) {
+      detail = errObj;
+    } else if (errObj && typeof errObj === 'object' && typeof errObj.message === 'string') {
+      detail = errObj.message;
+    } else if (Array.isArray(obj.errors) && obj.errors.length > 0) {
       const first = obj.errors[0] as Record<string, unknown>;
-      if (typeof first?.message === 'string') return `HTTP ${status}：${first.message}`;
+      if (typeof first?.message === 'string') detail = first.message;
+    } else if (typeof obj.message === 'string') {
+      detail = obj.message;
     }
-    if (typeof obj.message === 'string') return `HTTP ${status}：${obj.message}`;
   }
-  const snippet = (rawText || '').replace(/\s+/g, ' ').slice(0, 160);
-  return snippet ? `HTTP ${status}：${snippet}` : `AI 服务返回异常状态（HTTP ${status}）`;
+  if (!detail) {
+    detail = (rawText || '').replace(/\s+/g, ' ').slice(0, 180);
+  }
+
+  // 针对 Cloudflare Workers 边缘节点访问 Gemini 免费层的常见地域限制给出清晰指引
+  if (
+    provider === 'gemini' &&
+    /user location is not supported|failed_precondition|location.*not.*supported/i.test(detail)
+  ) {
+    return `HTTP ${status}：当前 Cloudflare Workers 边缘节点所在地区不被 Google Gemini 直连支持（${detail}）。请在上方「接口基址（Base URL）」填写 Cloudflare AI Gateway 或可用地区反代地址后再测试。`;
+  }
+
+  return detail ? `HTTP ${status}：${detail}` : `AI 服务返回异常状态（HTTP ${status}）`;
 }
 
 /** 拉取服务商可用模型列表 */
@@ -217,15 +245,17 @@ export async function fetchAiModels(cfg: AiResolvedConfig): Promise<AiModelOptio
   assertAiCredentials(cfg, false);
 
   if (cfg.provider === 'gemini') {
-    const base = validateSafeApiUrl(cfg.baseUrl || DEFAULT_BASE_URLS.gemini);
-    const endpoint = base.endsWith('/v1beta') || base.endsWith('/v1')
-      ? `${base}/models?pageSize=100`
-      : `${base}/v1beta/models?pageSize=100`;
-    const res = await fetchJsonWithTimeout(endpoint, {
-      method: 'GET',
-      headers: { 'x-goog-api-key': cfg.apiKey },
-    }, 20_000);
-    if (!res.ok) throw new Error(extractApiError(res.status, res.data, res.rawText));
+    const apiBase = normalizeGeminiApiBase(cfg.baseUrl);
+    const endpoint = `${apiBase}/models?pageSize=100`;
+    const res = await fetchJsonWithTimeout(
+      endpoint,
+      {
+        method: 'GET',
+        headers: { 'x-goog-api-key': cfg.apiKey },
+      },
+      20_000
+    );
+    if (!res.ok) throw new Error(extractApiError(res.status, res.data, res.rawText, 'gemini'));
 
     const list = ((res.data as { models?: Array<Record<string, unknown>> })?.models || [])
       .filter((m) => {
@@ -247,10 +277,14 @@ export async function fetchAiModels(cfg: AiResolvedConfig): Promise<AiModelOptio
   if (cfg.provider === 'cloudflare') {
     const base = validateSafeApiUrl(cfg.baseUrl || DEFAULT_BASE_URLS.cloudflare);
     const url = `${base}/accounts/${encodeURIComponent(cfg.accountId)}/ai/models/search?task=Text%20Generation&per_page=50`;
-    const res = await fetchJsonWithTimeout(url, {
-      method: 'GET',
-      headers: { Authorization: `Bearer ${cfg.apiKey}` },
-    }, 20_000);
+    const res = await fetchJsonWithTimeout(
+      url,
+      {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${cfg.apiKey}` },
+      },
+      20_000
+    );
     if (res.ok && res.data && typeof res.data === 'object') {
       const result = (res.data as { result?: Array<Record<string, unknown>> }).result || [];
       const models = result
@@ -267,11 +301,15 @@ export async function fetchAiModels(cfg: AiResolvedConfig): Promise<AiModelOptio
   // OpenAI / DeepSeek / 自定义兼容网关
   const base = validateSafeApiUrl(cfg.baseUrl || DEFAULT_BASE_URLS.openai);
   const endpoint = base.endsWith('/models') ? base : `${base}/models`;
-  const res = await fetchJsonWithTimeout(endpoint, {
-    method: 'GET',
-    headers: { Authorization: `Bearer ${cfg.apiKey}` },
-  }, 20_000);
-  if (!res.ok) throw new Error(extractApiError(res.status, res.data, res.rawText));
+  const res = await fetchJsonWithTimeout(
+    endpoint,
+    {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${cfg.apiKey}` },
+    },
+    20_000
+  );
+  if (!res.ok) throw new Error(extractApiError(res.status, res.data, res.rawText, cfg.provider));
   const items = ((res.data as { data?: Array<Record<string, unknown>> })?.data || [])
     .map((m) => ({
       id: String(m.id || ''),
@@ -288,63 +326,89 @@ async function invokeAiChat(
   cfg: AiResolvedConfig,
   systemPrompt: string,
   userPrompt: string,
-  options: { temperature?: number; maxTokens?: number } = {}
+  options: { temperature?: number; maxTokens?: number; timeoutMs?: number } = {}
 ): Promise<string> {
   assertAiCredentials(cfg, true);
   const temperature = options.temperature ?? 0.6;
   const maxTokens = options.maxTokens ?? 2048;
+  const timeoutMs = options.timeoutMs ?? 45_000;
 
   if (cfg.provider === 'gemini') {
-    const base = validateSafeApiUrl(cfg.baseUrl || DEFAULT_BASE_URLS.gemini);
-    const modelPath = cfg.model.startsWith('models/') ? cfg.model : `models/${cfg.model}`;
-    const apiBase = base.endsWith('/v1beta') || base.endsWith('/v1') ? base : `${base}/v1beta`;
-    const url = `${apiBase}/${modelPath}:generateContent`;
-    const res = await fetchJsonWithTimeout(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': cfg.apiKey,
-      },
-      body: JSON.stringify({
-        system_instruction: { parts: [{ text: systemPrompt }] },
-        contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-        generationConfig: {
-          temperature,
-          maxOutputTokens: maxTokens,
+    const apiBase = normalizeGeminiApiBase(cfg.baseUrl);
+    const cleanModel = cfg.model.replace(/^models\//, '');
+    const url = `${apiBase}/models/${encodeURIComponent(cleanModel)}:generateContent`;
+
+    // 对齐旧版 PHP AiClient.php：使用标准驼峰 systemInstruction，且不传入过小的 maxOutputTokens（避免 Gemini 2.5 Thinking 耗尽输出额度）
+    const payload: Record<string, unknown> = {
+      contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+      generationConfig: { temperature },
+    };
+    if (systemPrompt.trim()) {
+      payload.systemInstruction = { parts: [{ text: systemPrompt }] };
+    }
+
+    const res = await fetchJsonWithTimeout(
+      url,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': cfg.apiKey,
         },
-      }),
-    });
-    if (!res.ok) throw new Error(extractApiError(res.status, res.data, res.rawText));
+        body: JSON.stringify(payload),
+      },
+      timeoutMs
+    );
+    if (!res.ok) throw new Error(extractApiError(res.status, res.data, res.rawText, 'gemini'));
+
     const candidates = (res.data as {
-      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      candidates?: Array<{
+        finishReason?: string;
+        content?: { parts?: Array<{ text?: string; thought?: boolean }> };
+      }>;
     })?.candidates;
-    const text = (candidates?.[0]?.content?.parts || [])
+    const parts = candidates?.[0]?.content?.parts || [];
+    // 严格过滤 Gemini 2.5 思考片段（thought === true），避免思维链渗入文章正文
+    const text = parts
+      .filter((p) => !p.thought)
       .map((p) => p.text || '')
       .join('')
       .trim();
-    if (!text) throw new Error('模型未返回有效文本内容，请重试');
+
+    if (!text) {
+      const reason = candidates?.[0]?.finishReason;
+      throw new Error(
+        reason
+          ? `模型未返回有效文本内容（finishReason: ${reason}），请重试或更换模型`
+          : '模型未返回有效文本内容，请重试'
+      );
+    }
     return text;
   }
 
   if (cfg.provider === 'cloudflare') {
     const base = validateSafeApiUrl(cfg.baseUrl || DEFAULT_BASE_URLS.cloudflare);
     const url = `${base}/accounts/${encodeURIComponent(cfg.accountId)}/ai/run/${cfg.model}`;
-    const res = await fetchJsonWithTimeout(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${cfg.apiKey}`,
+    const res = await fetchJsonWithTimeout(
+      url,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${cfg.apiKey}`,
+        },
+        body: JSON.stringify({
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt },
+          ],
+          temperature,
+          max_tokens: maxTokens,
+        }),
       },
-      body: JSON.stringify({
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: userPrompt },
-        ],
-        temperature,
-        max_tokens: maxTokens,
-      }),
-    });
-    if (!res.ok) throw new Error(extractApiError(res.status, res.data, res.rawText));
+      timeoutMs
+    );
+    if (!res.ok) throw new Error(extractApiError(res.status, res.data, res.rawText, 'cloudflare'));
     const result = (res.data as {
       result?: {
         response?: string;
@@ -361,23 +425,27 @@ async function invokeAiChat(
   // OpenAI / DeepSeek / 自定义兼容网关
   const base = validateSafeApiUrl(cfg.baseUrl || DEFAULT_BASE_URLS.openai);
   const url = base.endsWith('/chat/completions') ? base : `${base}/chat/completions`;
-  const res = await fetchJsonWithTimeout(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${cfg.apiKey}`,
+  const res = await fetchJsonWithTimeout(
+    url,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${cfg.apiKey}`,
+      },
+      body: JSON.stringify({
+        model: cfg.model,
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userPrompt },
+        ],
+        temperature,
+        max_tokens: maxTokens,
+      }),
     },
-    body: JSON.stringify({
-      model: cfg.model,
-      messages: [
-        { role: 'system', content: systemPrompt },
-        { role: 'user', content: userPrompt },
-      ],
-      temperature,
-      max_tokens: maxTokens,
-    }),
-  });
-  if (!res.ok) throw new Error(extractApiError(res.status, res.data, res.rawText));
+    timeoutMs
+  );
+  if (!res.ok) throw new Error(extractApiError(res.status, res.data, res.rawText, cfg.provider));
   const choices = (res.data as {
     choices?: Array<{ message?: { content?: string } }>;
   })?.choices;
@@ -386,7 +454,7 @@ async function invokeAiChat(
   return text;
 }
 
-/** 连通性测试 */
+/** 连通性测试（20 秒超时，不强制极小 maxOutputTokens） */
 export async function testAiConnection(
   cfg: AiResolvedConfig
 ): Promise<{ ok: boolean; message: string; latencyMs: number }> {
@@ -395,7 +463,7 @@ export async function testAiConnection(
     cfg,
     '你是连接测试助手。收到消息后只需简短回复“连通正常”。',
     '请回复：连通正常',
-    { temperature: 0, maxTokens: 32 }
+    { temperature: 0, maxTokens: 256, timeoutMs: 20_000 }
   );
   const latencyMs = Date.now() - started;
   const brief = reply.replace(/\s+/g, ' ').slice(0, 36);
@@ -416,35 +484,38 @@ function protectMarkdownTokens(input: string): { masked: string; tokens: string[
   };
 
   let s = input;
-  // 1. 围栏代码块
   s = s.replace(/```[\s\S]*?```|~~~[\s\S]*?~~~/g, stash);
-  // 2. 行内代码
   s = s.replace(/``[^`]+``|`[^`\n]+`/g, stash);
-  // 3. HTML 媒体/嵌入标签
   s = s.replace(/<(img|video|audio|iframe|source)\b[^>]*?(?:\/>|>[\s\S]*?<\/\1>)/gi, stash);
-  // 4. Markdown 图片 ![...](...)
   s = s.replace(/!\[[^\]]*\]\([^)\n]+\)/g, stash);
-  // 5. Markdown 链接 [...](...)
   s = s.replace(/\[[^\]]+\]\([^)\n]+\)/g, stash);
 
   return { masked: s, tokens };
 }
 
+/** 还原受保护的 Markdown 占位符（兼容 [[...]] / 【【...】】 / [...] / 【...】 单双括号及全角变体） */
 function restoreMarkdownTokens(
   output: string,
   tokens: string[]
 ): { restored: string; protectedTotal: number; missingCount: number } {
-  let restored = output;
-  let missingCount = 0;
-
-  for (let i = 0; i < tokens.length; i++) {
-    const re = new RegExp(`(?:\\[\\[|【【)\\s*SY_TOKEN_${i}\\s*(?:\\]\\]|】】)`, 'g');
-    if (re.test(restored)) {
-      re.lastIndex = 0;
-      restored = restored.replace(re, () => tokens[i]);
-    } else {
-      missingCount++;
+  if (tokens.length === 0) {
+    return { restored: output, protectedTotal: 0, missingCount: 0 };
+  }
+  const seen = new Set<number>();
+  const restored = output.replace(
+    /[\[【［]{1,2}\s*SY_TOKEN_(\d+)\s*[\]】］]{1,2}/gu,
+    (match, idStr: string) => {
+      const id = Number(idStr);
+      if (Number.isInteger(id) && id >= 0 && id < tokens.length) {
+        seen.add(id);
+        return tokens[id];
+      }
+      return match;
     }
+  );
+  let missingCount = 0;
+  for (let i = 0; i < tokens.length; i++) {
+    if (!seen.has(i)) missingCount++;
   }
   return {
     restored,
@@ -526,6 +597,9 @@ export async function runAiAssist(
   if (input.task === 'format') {
     const source = text || fullText;
     if (!source) throw new Error('正文为空，无需整理排版');
+    if (source.length > 12000) {
+      throw new Error('待整理正文超过 12,000 字，为确保代码块与图片占位符完整保护不被截断，请分批选中段落整理');
+    }
     const { masked, tokens } = protectMarkdownTokens(source);
     const sys = [
       '你是严谨的 Markdown 排版整理助手。',
@@ -535,7 +609,7 @@ export async function runAiAssist(
     ].join('\n');
     const userParts = [
       extra ? `【补充排版要求】${extra}` : '',
-      `【待整理正文】\n${masked.slice(0, 12000)}`,
+      `【待整理正文】\n${masked}`,
     ].filter(Boolean);
     const raw = await invokeAiChat(cfg, sys, userParts.join('\n\n'), {
       temperature: 0.2,
@@ -570,7 +644,7 @@ export async function runAiAssist(
 
   const raw = await invokeAiChat(cfg, sys, userParts.join('\n\n'), {
     temperature: 0.4,
-    maxTokens: 512,
+    maxTokens: 1200,
   });
 
   const jsonMatch = raw.match(/\{[\s\S]*\}/);

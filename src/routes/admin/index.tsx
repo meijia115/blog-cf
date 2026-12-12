@@ -11,7 +11,7 @@ import type {
   PostRow,
 } from '../../types';
 import { requireAdminPage } from '../../lib/auth';
-import { isAiReady } from '../../lib/ai';
+import { getEffectiveAiModel, isAiReady } from '../../lib/ai';
 import { utcNowSql } from '../../lib/lunar';
 import {
   listStoragesWithBindings,
@@ -358,9 +358,10 @@ adminRoute.get('/post-edit', async (c) => {
         existingTags={existingTags}
         attachments={attachments}
         aiReady={isAiReady(settings)}
-        aiModel={settings.ai_model || ''}
+        aiModel={getEffectiveAiModel(settings)}
         storageLabel={storageLabel}
         storageMode={storageMode}
+        storageNotice={resolvedStorage?.fallbackNotice || ''}
       />
     </AdminLayout>
   );

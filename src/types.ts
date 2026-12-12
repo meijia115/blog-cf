@@ -1,4 +1,4 @@
-export const APP_VERSION = '2.0.0-p3';
+export const APP_VERSION = '2.0.0-p3.1';
 
 export type ModuleKey =
   | 'home'

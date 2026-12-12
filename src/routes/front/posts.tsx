@@ -1,14 +1,19 @@
 /**
  * 前台岁月日志列表与文章正文路由：
  * - GET /posts
- * - GET /posts/category/:slug
+ * - GET /posts/category/:slug（支持 uncategorized 未分类）
  * - GET /post/:id
  */
 import { Hono, type Context } from 'hono';
 import type { AppEnv, CategoryRow } from '../../types';
 import { getUnlockedPostMap, isPostUnlocked, postPasswordFingerprint } from '../../lib/auth';
 import { buildVolumeMap, getZonedParts, parseUtcDate, utcNowSql } from '../../lib/lunar';
-import { countArticleWords, extractTocFromHtml, renderMarkdown } from '../../lib/markdown';
+import {
+  countArticleWords,
+  extractTocFromHtml,
+  hasLegacyMarkdownClasses,
+  renderMarkdown,
+} from '../../lib/markdown';
 import { moduleName, pageTitle } from '../../lib/settings';
 import { FrontLayout } from '../../views/layouts/front';
 import {
@@ -42,7 +47,9 @@ async function handlePostsList(c: Context<AppEnv>, categorySlug = '') {
   let posts: PostListItem[] = [];
   let totalCount = 0;
   let allPublishedCount = 0;
+  let hasUncat = false;
   let currentCat: CategoryRow | null = null;
+  let isUncatFilter = false;
   let volumeMap: Record<number, string> = {};
 
   if (dbReady && c.env.DB) {
@@ -57,8 +64,8 @@ async function handlePostsList(c: Context<AppEnv>, categorySlug = '') {
     }
     const baseWhereSql = baseWhere.join(' AND ');
 
-    // 1. 拉取全部分类与各分类下可见文章计数 + 全站可见总数 + 所有年份用于卷号映射
-    const [catRes, allCntRow, yearRows] = await Promise.all([
+    // 1. 拉取全部分类、全站总数、未分类数量与全部年份（固定卷号表：最早年份为卷一）
+    const [catRes, allCntRow, uncatRow, yearRows] = await Promise.all([
       db
         .prepare(
           `SELECT c.*,
@@ -74,6 +81,13 @@ async function handlePostsList(c: Context<AppEnv>, categorySlug = '') {
         .bind(...baseParams)
         .first<{ cnt: number }>(),
       db
+        .prepare(
+          `SELECT COUNT(*) AS cnt FROM posts p
+           WHERE (p.category_id IS NULL OR p.category_id = 0) AND ${baseWhereSql}`
+        )
+        .bind(...baseParams)
+        .first<{ cnt: number }>(),
+      db
         .prepare(`SELECT published_at FROM posts p WHERE ${baseWhereSql}`)
         .bind(...baseParams)
         .all<{ published_at: string }>(),
@@ -81,6 +95,7 @@ async function handlePostsList(c: Context<AppEnv>, categorySlug = '') {
 
     categories = catRes.results || [];
     allPublishedCount = Number(allCntRow?.cnt || 0);
+    hasUncat = Number(uncatRow?.cnt || 0) > 0;
 
     const years: number[] = [];
     for (const r of yearRows.results || []) {
@@ -89,36 +104,52 @@ async function handlePostsList(c: Context<AppEnv>, categorySlug = '') {
     }
     volumeMap = buildVolumeMap(years);
 
-    // 2. 若访问分类路由，校验分类存在
+    // 2. 若访问分类路由，校验分类存在（支持 uncategorized 未分类）
     if (categorySlug) {
-      currentCat = categories.find((cat) => cat.slug === categorySlug) || null;
-      if (!currentCat) {
-        return c.html(
-          renderNotFoundPage(settings, fontBaseUrl, {
-            isAdmin,
-            adminUsername: adminUser?.username,
-            csrfToken,
-            turnstileActive,
-            turnstileSiteKey,
-          }),
-          404
-        );
+      if (categorySlug === 'uncategorized') {
+        isUncatFilter = true;
+      } else {
+        currentCat = categories.find((cat) => cat.slug === categorySlug) || null;
+        if (!currentCat) {
+          return c.html(
+            renderNotFoundPage(settings, fontBaseUrl, {
+              isAdmin,
+              adminUsername: adminUser?.username,
+              csrfToken,
+              turnstileActive,
+              turnstileSiteKey,
+            }),
+            404
+          );
+        }
       }
     }
 
-    // 3. 拼装筛选条件
+    // 3. 拼装筛选条件（严格遵循权限边界：访客搜加密文章仅匹配标题，访客按标签仅查公开文章）
     const where: string[] = [...baseWhere];
     const params: unknown[] = [...baseParams];
-    if (currentCat) {
+    if (isUncatFilter) {
+      where.push('(p.category_id IS NULL OR p.category_id = 0)');
+    } else if (currentCat) {
       where.push('p.category_id = ?');
       params.push(currentCat.id);
     }
     if (searchQuery) {
-      where.push('(p.title LIKE ? OR p.excerpt LIKE ? OR p.content LIKE ? OR p.tags LIKE ?)');
       const like = `%${searchQuery}%`;
-      params.push(like, like, like, like);
+      if (isAdmin) {
+        where.push('(p.title LIKE ? OR p.excerpt LIKE ? OR p.content LIKE ? OR p.tags LIKE ?)');
+        params.push(like, like, like, like);
+      } else {
+        where.push(
+          "(p.title LIKE ? OR (p.visibility = 'public' AND (p.excerpt LIKE ? OR p.content LIKE ? OR p.tags LIKE ?)))"
+        );
+        params.push(like, like, like, like);
+      }
     }
     if (currentTag) {
+      if (!isAdmin) {
+        where.push("p.visibility = 'public'");
+      }
       where.push("(',' || p.tags || ',') LIKE ?");
       params.push(`%,${currentTag},%`);
     }
@@ -165,11 +196,13 @@ async function handlePostsList(c: Context<AppEnv>, categorySlug = '') {
 
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
-  const heading = currentCat
-    ? `${currentCat.name} · ${moduleName(settings, 'posts')}`
-    : currentTag
-      ? `#${currentTag} · ${moduleName(settings, 'posts')}`
-      : moduleName(settings, 'posts');
+  const heading = isUncatFilter
+    ? `未分类 · ${moduleName(settings, 'posts')}`
+    : currentCat
+      ? `${currentCat.name} · ${moduleName(settings, 'posts')}`
+      : currentTag
+        ? `#${currentTag} · ${moduleName(settings, 'posts')}`
+        : moduleName(settings, 'posts');
 
   return c.html(
     <FrontLayout
@@ -191,6 +224,7 @@ async function handlePostsList(c: Context<AppEnv>, categorySlug = '') {
         categories={categories}
         totalCount={totalCount}
         allPublishedCount={allPublishedCount}
+        hasUncat={hasUncat}
         page={safePage}
         totalPages={totalPages}
         currentCatSlug={categorySlug}
@@ -283,7 +317,12 @@ postsFrontRoute.get('/post/:id', async (c) => {
   let minutes = 1;
 
   if (!locked) {
-    if (post.content_html && post.content_html.trim()) {
+    // 兼容已存入 D1 的旧测试文章：若检测到旧类名缓存或缓存为空，则实时用最新渲染器重渲染
+    if (
+      post.content_html &&
+      post.content_html.trim() &&
+      !hasLegacyMarkdownClasses(post.content_html)
+    ) {
       renderedHtml = post.content_html;
       toc = extractTocFromHtml(renderedHtml);
     } else {
@@ -296,8 +335,8 @@ postsFrontRoute.get('/post/:id', async (c) => {
     minutes = stat.minutes;
   }
 
-  // 查询上一篇（时间更早）与下一篇（时间更新）
-  const neighborVis = isAdmin ? '' : "AND visibility IN ('public', 'password')";
+  // 上下篇切换：访客仅限公开文章（避免点下一篇撞上密码墙），管理员可见全部已发布文章
+  const neighborVis = isAdmin ? '' : "AND visibility = 'public'";
   const [prevPost, nextPost] = await Promise.all([
     db
       .prepare(

@@ -30,23 +30,9 @@ const LUNAR_INFO: readonly number[] = [
 const DIGITS = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九'] as const;
 const GAN = ['甲', '乙', '丙', '丁', '戊', '己', '庚', '辛', '壬', '癸'] as const;
 const ZHI = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'] as const;
-const SHICHEN_LABELS = [
-  '子时 · 23:00–01:00',
-  '丑时 · 01:00–03:00',
-  '寅时 · 03:00–05:00',
-  '卯时 · 05:00–07:00',
-  '辰时 · 07:00–09:00',
-  '巳时 · 09:00–11:00',
-  '午时 · 11:00–13:00',
-  '未时 · 13:00–15:00',
-  '申时 · 15:00–17:00',
-  '酉时 · 17:00–19:00',
-  '戌时 · 19:00–21:00',
-  '亥时 · 21:00–23:00',
-] as const;
 const MONTH_NAMES = [
   '', '一月', '二月', '三月', '四月', '五月', '六月',
-  '七月', '八月', '九月', '十月', '十一月', '十二月',
+  '七月', '八月', '九月', '十月', '十一月', '腊月',
 ] as const;
 const MONTH_SEASONS = [
   '', '孟春', '仲春', '季春', '孟夏', '仲夏', '季夏',
@@ -154,9 +140,11 @@ export function cnVolume(idx: number): string {
   return `卷${cnNumber(Math.max(1, idx))}`;
 }
 
-/** 年份列表（从新到旧）映射为 { 2026: '卷一', 2025: '卷二' } */
-export function buildVolumeMap(yearsDesc: number[]): Record<number, string> {
-  const unique = Array.from(new Set(yearsDesc)).sort((a, b) => b - a);
+/**
+ * 根据全部有效年份生成固定卷号表：最早年份为卷一，依次递增（与旧版 PHP CnDate::volumeMap 一致）
+ */
+export function buildVolumeMap(years: number[]): Record<number, string> {
+  const unique = Array.from(new Set(years.filter((y) => y > 0))).sort((a, b) => a - b);
   const map: Record<number, string> = {};
   unique.forEach((y, i) => {
     map[y] = cnVolume(i + 1);
@@ -164,19 +152,25 @@ export function buildVolumeMap(yearsDesc: number[]): Record<number, string> {
   return map;
 }
 
-/** 月份数字 → 中文月名（5 → 五月） */
+/** 月份数字 → 中文月名（5 → 五月，12 → 腊月） */
 export function cnMonth(m: number): string {
   return MONTH_NAMES[m] || `${m}月`;
 }
 
-/** 月份数字 → 四季雅称（5 → 仲夏） */
+/** 月份数字 → 月份与时令雅称（5 → 五月 · 仲夏，与旧版 CnDate::monthSeason 一致） */
 export function cnMonthSeason(m: number): string {
-  return MONTH_SEASONS[m] || '';
+  const season = MONTH_SEASONS[m] || '';
+  return season ? `${cnMonth(m)} · ${season}` : cnMonth(m);
 }
 
-/** 公历日 → 廿八 / 初五风格或中文日期（1 → 一日、18 → 十八日） */
+/** 1–31 → 初一 … 二十、廿一 … 三十、卅一（与旧版 CnDate::day 一致） */
 export function cnDay(d: number): string {
-  return `${cnNumber(d)}日`;
+  const day = Math.max(1, Math.min(31, Math.floor(d)));
+  if (day <= 10) return `初${day === 10 ? '十' : DIGITS[day]}`;
+  if (day < 20) return `十${DIGITS[day - 10]}`;
+  if (day === 20) return '二十';
+  if (day < 30) return `廿${DIGITS[day - 20]}`;
+  return day === 30 ? '三十' : `卅${DIGITS[day - 30]}`;
 }
 
 /** 2026 → 丙午 */
@@ -190,9 +184,14 @@ export function cnShichen(hour: number): string {
   return ZHI[Math.floor(((hour + 1) % 24) / 2)];
 }
 
-/** 小时 → 时辰完整说明（用于悬停提示） */
-export function cnShichenTitle(hour: number): string {
-  return SHICHEN_LABELS[Math.floor(((hour + 1) % 24) / 2)] || '子时';
+/** 小时 → 完整时辰说明（如：亥时（21:00–23:00）· 21:30） */
+export function cnShichenTitle(hour: number, exactTime = ''): string {
+  const idx = Math.floor(((hour + 1) % 24) / 2);
+  const start = (idx * 2 + 23) % 24;
+  const end = (start + 2) % 24;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const title = `${ZHI[idx]}时（${pad(start)}:00–${pad(end)}:00）`;
+  return exactTime ? `${title} · ${exactTime}` : title;
 }
 
 /** 1 → 【 壹 】，超过十用阿拉伯数字 */
@@ -256,7 +255,6 @@ export function localDateTimeToUtcSql(
   const mi = Number(mins);
   const s = Number(secs || '0');
 
-  // 使用两次迭代逼近，准确处理 DST 边界与各类 IANA 时区偏移
   let utcMs = Date.UTC(y, mo - 1, d, h, mi, s);
   for (let i = 0; i < 2; i++) {
     const p = getZonedParts(new Date(utcMs), timeZone);
@@ -315,6 +313,14 @@ export function formatDotDate(utcStr: string | null | undefined, timeZone = 'Asi
   if (!dt) return '';
   const p = getZonedParts(dt, timeZone);
   return `${p.year}.${String(p.month).padStart(2, '0')}.${String(p.day).padStart(2, '0')}`;
+}
+
+/** 站点时区中文日期（2026年12月11日，与旧版 Time::cn 一致） */
+export function formatCnDate(utcStr: string | null | undefined, timeZone = 'Asia/Shanghai'): string {
+  const dt = parseUtcDate(utcStr);
+  if (!dt) return '';
+  const p = getZonedParts(dt, timeZone);
+  return `${p.year}年${p.month}月${p.day}日`;
 }
 
 /** 计算站点稳定运行天数（按站点时区自然日，建站当天为第 1 天） */

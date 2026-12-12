@@ -39,8 +39,8 @@
   align-items: center;
   gap: 0.45rem;
   padding: 0.25rem 0.68rem;
-  border-radius: 999px;
-  background: var(--paper-bg);
+  border-radius: var(--radius-pill);
+  background: var(--paper-color);
   border: 1px solid var(--line-color);
   font-size: 0.82rem;
   color: var(--text-muted);
@@ -49,7 +49,7 @@
 .autosave-dot {
   width: 0.52rem;
   height: 0.52rem;
-  border-radius: 50%;
+  border-radius: var(--radius-full);
   background: var(--state-ok);
   flex-shrink: 0;
 }
@@ -64,7 +64,7 @@
 }
 
 .autosave-pill.is-error .autosave-dot {
-  background: var(--state-err);
+  background: var(--state-danger);
 }
 
 .editor-word-stat {
@@ -76,6 +76,26 @@
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
+}
+
+/* ---------- 定时发布状态提醒横幅 ---------- */
+.scheduled-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.7rem 1rem;
+  background: var(--ok-tint);
+  border: 1px solid var(--ok-border-soft);
+  border-radius: var(--radius-md);
+  color: var(--state-ok-deep);
+  font-size: 0.86rem;
+  line-height: 1.55;
+}
+
+.scheduled-banner i {
+  font-size: 1.05rem;
+  color: var(--state-ok);
+  flex-shrink: 0;
 }
 
 /* ---------- 本机暂存恢复横幅 ---------- */
@@ -126,9 +146,9 @@
   align-items: center;
   gap: 0.38rem;
   padding: 0.36rem 0.78rem;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   border: 1px solid var(--line-color);
-  background: var(--paper-bg);
+  background: var(--paper-color);
   color: var(--text-muted);
   font-family: var(--font-serif);
   font-size: 0.84rem;
@@ -176,7 +196,7 @@
   padding: 0.18rem 0.58rem;
   border-radius: var(--radius-sm);
   border: 1px solid var(--line-color);
-  background: var(--paper-bg);
+  background: var(--paper-color);
   color: var(--text-muted);
   font-family: var(--font-hand);
   font-size: 0.82rem;
@@ -210,7 +230,7 @@
   align-items: center;
   gap: 0.6rem;
   padding: 0.5rem 0.65rem;
-  background: var(--paper-bg);
+  background: var(--paper-color);
   border: 1px solid var(--line-color);
   border-radius: var(--radius-sm);
 }
@@ -382,7 +402,7 @@
   display: flex;
   flex-direction: column;
   border-left: 1px solid var(--line-color);
-  background: var(--paper-bg);
+  background: var(--paper-color);
   min-height: 540px;
 }
 
@@ -406,14 +426,14 @@
   max-height: 70vh;
 }
 
-/* ---------- 全屏专注模式 ---------- */
-body.editor-focus-mode .admin-sidebar,
-body.editor-focus-mode .admin-mobile-bar,
+/* ---------- 全屏专注模式（对齐真实后台布局类名 .book-spine / .mobile-header / .book-shell） ---------- */
+body.editor-focus-mode .book-spine,
+body.editor-focus-mode .mobile-header,
 body.editor-focus-mode .editor-meta-card {
-  display: none;
+  display: none !important;
 }
 
-body.editor-focus-mode .admin-shell {
+body.editor-focus-mode .book-shell {
   display: block;
 }
 
@@ -509,7 +529,7 @@ body.editor-focus-mode .editor-preview-pane {
   margin: 2rem 0;
   padding: 1.6rem 1.25rem;
   text-align: center;
-  background: var(--paper-bg);
+  background: var(--paper-color);
   border: 1px dashed var(--line-color);
   border-radius: var(--radius-md);
 }
@@ -537,7 +557,7 @@ body.editor-focus-mode .editor-preview-pane {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.35rem;
   padding: 0.25rem;
-  background: var(--paper-bg);
+  background: var(--paper-color);
   border: 1px solid var(--line-color);
   border-radius: var(--radius-md);
 }
@@ -570,9 +590,9 @@ body.editor-focus-mode .editor-preview-pane {
 
 .ai-chip {
   padding: 0.28rem 0.68rem;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   border: 1px solid var(--line-color);
-  background: var(--paper-bg);
+  background: var(--paper-color);
   color: var(--text-muted);
   font-family: var(--font-serif);
   font-size: 0.82rem;
@@ -597,15 +617,15 @@ body.editor-focus-mode .editor-preview-pane {
 .ai-status-box {
   padding: 0.6rem 0.8rem;
   border-radius: var(--radius-sm);
-  background: var(--paper-bg);
+  background: var(--paper-color);
   border: 1px solid var(--line-color);
   font-size: 0.84rem;
   color: var(--text-muted);
 }
 
 .ai-status-box.is-err {
-  border-color: var(--state-err);
-  color: var(--state-err);
+  border-color: var(--state-danger);
+  color: var(--state-danger);
 }
 
 .ai-status-box.is-ok {
@@ -638,7 +658,7 @@ body.editor-focus-mode .editor-preview-pane {
   padding: 0.65rem 0.8rem;
   max-height: 135px;
   overflow-y: auto;
-  background: var(--paper-bg);
+  background: var(--paper-color);
   border: 1px solid var(--line-color);
   border-radius: var(--radius-sm);
   font-family: var(--font-mono);

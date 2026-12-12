@@ -1,326 +1,571 @@
 /* ============================================================================
-   Layer 4: Page Style — 前台文章归档时间轴专属样式（零硬编码色值）
+   Layer 4: Page Style — 文章归档时间轴专属样式
+   严格对照旧版 PHP archive.css 视觉布局，全部采用 01-tokens.css 令牌变量，零硬编码色值
    ============================================================================ */
 
+html {
+  scroll-behavior: smooth;
+}
+
 .seal-tilt-archive {
-  transform: rotate(9deg);
+  transform: rotate(6deg);
 }
 
-.archive-summary-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 1rem;
-  padding: 0.9rem 1.25rem;
-  margin-bottom: 2rem;
-  background: var(--paper-card);
-  border: 1px solid var(--line-color);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-sm);
+.archive-bar {
+  gap: 0.75rem 1.5rem;
+  position: relative;
+  z-index: 20;
 }
 
-.archive-stats {
-  display: flex;
-  align-items: center;
+.archive-summary {
+  display: inline-flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
-  font-size: 0.94rem;
+  align-items: center;
+  gap: 0.35rem;
+  font-family: var(--font-hand);
+  font-size: 0.92rem;
   color: var(--text-muted);
 }
 
-.archive-stats strong {
+.archive-stat-item strong {
   color: var(--accent-color);
-  font-size: 1.05rem;
+  font-family: var(--font-serif);
+  font-weight: 700;
+  margin: 0 2px;
 }
 
-.archive-stat-sep {
-  color: var(--text-hint);
+/* 自定义宣纸直达年份下拉面板（固定约 6 行高度 + 内部滚轮） */
+.archive-year-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
 }
 
-/* 自定义宣纸年份下拉跳转 */
-.archive-year-picker {
+.archive-year-jump .filter-label {
+  margin-right: 0.15rem;
+}
+
+.archive-dropdown {
   position: relative;
 }
 
-.archive-year-trigger {
+.archive-dropdown-btn {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
-  padding: 0.42rem 0.85rem;
-  background: var(--paper-bg);
+  justify-content: space-between;
+  gap: 0.65rem;
+  min-width: 150px;
+  padding: 4px 10px 4px 12px;
+  background: var(--paper-card);
   border: 1px solid var(--line-color);
   border-radius: var(--radius-md);
+  font-family: var(--font-serif);
+  font-size: 0.85rem;
   color: var(--text-main);
-  font-size: 0.88rem;
   cursor: pointer;
-  transition: border-color var(--transition-fast), color var(--transition-fast);
+  transition:
+    border-color var(--transition-base),
+    color var(--transition-base),
+    box-shadow var(--transition-base);
 }
 
-.archive-year-trigger:hover {
+.archive-dropdown-btn:hover,
+.archive-dropdown.is-open .archive-dropdown-btn {
   border-color: var(--accent-color);
+  color: var(--accent-color);
+  box-shadow: var(--shadow-sm);
+}
+
+.archive-dd-arrow {
+  font-size: 0.8rem;
+  color: var(--text-hint);
+  transition: transform var(--transition-base), color var(--transition-base);
+}
+
+.archive-dropdown.is-open .archive-dd-arrow {
+  transform: rotate(180deg);
   color: var(--accent-color);
 }
 
-.archive-year-menu {
+.archive-dropdown-menu {
   position: absolute;
-  top: calc(100% + 0.4rem);
+  top: calc(100% + 6px);
   right: 0;
-  min-width: 196px;
-  max-height: 280px;
+  min-width: 248px;
+  max-height: 224px;
   overflow-y: auto;
-  padding: 0.35rem;
+  overscroll-behavior: contain;
+  padding: 4px 0;
   background: var(--paper-card);
   border: 1px solid var(--line-color);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-lg);
   z-index: 40;
+  display: none;
+  scrollbar-width: thin;
+  scrollbar-color: var(--accent-border-dashed) transparent;
 }
 
-.archive-year-option {
+.archive-dropdown-menu::-webkit-scrollbar {
+  width: 5px;
+}
+
+.archive-dropdown-menu::-webkit-scrollbar-thumb {
+  background: var(--accent-border-dashed);
+  border-radius: var(--radius-pill);
+}
+
+.archive-dropdown.is-open .archive-dropdown-menu {
+  display: block;
+  animation: dd-fade 0.16s ease-out;
+}
+
+@keyframes dd-fade {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.archive-dropdown-opt {
   width: 100%;
+  height: 36px;
+  padding: 0 12px;
+  border: none;
+  background: transparent;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 0.48rem 0.7rem;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
+  font-family: var(--font-serif);
+  font-size: 0.84rem;
   color: var(--text-main);
-  font-size: 0.86rem;
   cursor: pointer;
   text-align: left;
-  transition: background var(--transition-fast), color var(--transition-fast);
+  transition: background-color var(--transition-fast), color var(--transition-fast);
 }
 
-.archive-year-option:hover {
-  background: var(--accent-tint);
+.archive-dropdown-opt:hover {
+  background: var(--accent-tint-soft);
   color: var(--accent-color);
 }
 
-/* ---------- 纵向古卷时间轴 ---------- */
-.archive-timeline {
-  position: relative;
-  padding-left: 1.85rem;
+.archive-dropdown-opt.is-active {
+  background: var(--accent-tint);
+  color: var(--accent-color);
+  font-weight: 700;
 }
 
-.archive-timeline::before {
-  content: '';
+.dd-opt-year {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.25rem;
+  white-space: nowrap;
+}
+
+.dd-opt-gz {
+  font-size: 0.78rem;
+  color: var(--text-hint);
+  font-weight: 400;
+}
+
+.dd-opt-stat {
+  font-family: var(--font-hand);
+  font-size: 0.76rem;
+  color: var(--text-hint);
+  white-space: nowrap;
+}
+
+/* 时间轴主体 */
+.timeline {
+  position: relative;
+}
+
+.timeline::before {
+  content: "";
   position: absolute;
-  left: 0.52rem;
-  top: 0.65rem;
-  bottom: 0.65rem;
-  width: 2px;
-  background: linear-gradient(180deg, var(--accent-color), var(--line-color));
-  opacity: 0.55;
+  left: 100px;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    var(--line-color) 6%,
+    var(--line-color) 94%,
+    transparent 100%
+  );
 }
 
-.timeline-year-head {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-  margin: 2rem 0 0.9rem;
+.year-block {
+  display: block;
   scroll-margin-top: 2rem;
 }
 
-.archive-timeline > .timeline-year-head:first-child {
-  margin-top: 0;
+.year-block + .year-block {
+  margin-top: 0.5rem;
 }
 
-.timeline-year-head::before {
-  content: '';
-  position: absolute;
-  left: -1.66rem;
-  width: 0.75rem;
-  height: 0.75rem;
-  border-radius: 50%;
-  background: var(--accent-color);
-  border: 2px solid var(--paper-bg);
-  box-shadow: 0 0 0 2px var(--accent-tint);
-}
-
-.timeline-year-vol {
-  font-size: 0.78rem;
-  padding: 0.14rem 0.48rem;
-  border: 1px solid var(--accent-color);
-  border-radius: var(--radius-sm);
+.year-marker {
+  font-family: var(--font-calli);
   color: var(--accent-color);
-  font-weight: 700;
-}
-
-.timeline-year-num {
-  margin: 0;
-  font-size: 1.32rem;
-  font-weight: 700;
-  color: var(--text-main);
-  display: inline-flex;
-  align-items: baseline;
-  gap: 0.45rem;
-}
-
-.timeline-year-gz {
-  font-size: 0.9rem;
-  font-weight: 400;
-  color: var(--text-hint);
-}
-
-.timeline-month-head {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 0.4rem;
-  margin: 1.1rem 0 0.5rem;
-  font-size: 0.92rem;
-  color: var(--text-muted);
-  font-weight: 700;
-}
-
-.timeline-month-season {
-  font-size: 0.8rem;
-  font-weight: 400;
-  color: var(--accent-color);
-}
-
-.timeline-entry {
+  padding: 0.85rem 0;
+  margin: 0.35rem 0 0.75rem;
   position: relative;
-  padding: 0.55rem 0.75rem;
-  margin-bottom: 0.2rem;
-  border-radius: var(--radius-md);
-  transition: background var(--transition-fast);
-}
-
-.timeline-entry:hover {
-  background: var(--paper-card);
-}
-
-.timeline-dot {
-  position: absolute;
-  left: -1.52rem;
-  top: 1rem;
-  width: 0.44rem;
-  height: 0.44rem;
-  border-radius: 50%;
-  background: var(--paper-card);
-  border: 2px solid var(--accent-color);
-  opacity: 0.75;
-}
-
-.timeline-entry:hover .timeline-dot {
-  background: var(--accent-color);
-  opacity: 1;
-}
-
-.timeline-entry-main {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  line-height: 1.6;
-}
-
-.timeline-date {
-  font-size: 0.84rem;
-  color: var(--text-hint);
-  font-variant-numeric: tabular-nums;
-  min-width: 2.9rem;
-}
-
-.timeline-shichen {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.45rem;
-  height: 1.45rem;
-  border-radius: 50%;
-  border: 1px solid var(--line-color);
-  background: var(--paper-subtle);
-  color: var(--text-muted);
-  font-size: 0.74rem;
-  cursor: help;
-  flex-shrink: 0;
-  transition: border-color var(--transition-fast), color var(--transition-fast);
-}
-
-.timeline-shichen:hover {
-  border-color: var(--accent-color);
-  color: var(--accent-color);
-}
-
-.timeline-kind {
-  font-family: var(--font-serif);
-  font-size: 0.78rem;
-  font-weight: 700;
-  flex-shrink: 0;
-}
-
-.timeline-kind.is-post {
-  color: var(--accent-color);
-}
-
-.timeline-kind.is-album {
-  color: var(--state-ok);
-}
-
-.timeline-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  color: var(--text-main);
-  text-decoration: none;
-  font-size: 1rem;
-  font-weight: 600;
-  transition: color var(--transition-fast);
-}
-
-.timeline-link:hover {
-  color: var(--accent-color);
-}
-
-.timeline-lock {
-  font-size: 0.85rem;
-  color: var(--accent-color);
-  opacity: 0.8;
-}
-
-.timeline-meta {
-  margin-left: auto;
-  font-size: 0.82rem;
-  color: var(--text-hint);
-}
-
-.archive-sentinel {
-  text-align: center;
-  padding: 1.75rem 0 0.5rem;
-  font-size: 0.88rem;
-  color: var(--text-hint);
   letter-spacing: 0.08em;
 }
 
+.year-block:first-of-type .year-marker {
+  margin-top: 0;
+}
+
+.year-marker::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  background: var(--accent-color);
+  border-radius: var(--radius-full);
+  position: absolute;
+  left: 93px;
+  z-index: 2;
+  box-shadow: 0 0 0 5px var(--paper-color);
+}
+
+.year-marker-inner {
+  margin-left: 140px;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.year-cn {
+  font-size: 2.05rem;
+  line-height: 1.15;
+}
+
+.year-ganzhi {
+  font-family: var(--font-serif);
+  font-size: 0.92rem;
+  color: var(--text-hint);
+  letter-spacing: 0.06em;
+  font-weight: 400;
+}
+
+.year-count {
+  font-family: var(--font-hand);
+  font-size: 0.85rem;
+  color: var(--accent-color);
+  opacity: 0.72;
+  letter-spacing: 0.03em;
+}
+
+.year-entries {
+  padding-bottom: 0.65rem;
+}
+
+.day-group {
+  display: flex;
+  margin-bottom: 1.45rem;
+  position: relative;
+  align-items: flex-start;
+}
+
+.day-group:last-child {
+  margin-bottom: 0.5rem;
+}
+
+.date-col {
+  width: 100px;
+  text-align: right;
+  padding-right: 26px;
+  font-family: var(--font-serif);
+  color: var(--text-main);
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  position: relative;
+  padding-top: 0.35rem;
+}
+
+.day-num {
+  font-size: 1.28rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--text-main);
+  font-family: var(--font-serif);
+  font-variant-numeric: tabular-nums;
+}
+
+.month-label {
+  font-size: 0.88rem;
+  line-height: 1.25;
+  color: var(--accent-color);
+  font-family: var(--font-hand);
+  letter-spacing: 0.06em;
+  opacity: 0.86;
+}
+
+.month-only {
+  font-size: 0.96rem;
+  font-weight: 600;
+  padding-top: 0.12rem;
+}
+
+.day-group::after {
+  content: "";
+  position: absolute;
+  left: 97px;
+  top: 12px;
+  width: 6px;
+  height: 6px;
+  background: var(--line-color);
+  border-radius: var(--radius-full);
+  z-index: 2;
+}
+
+.day-group-month-only::after {
+  background: var(--paper-color);
+  border: 1.5px solid var(--accent-color);
+  width: 7px;
+  height: 7px;
+  left: 96.5px;
+  box-sizing: border-box;
+}
+
+.day-group.today::after {
+  background: var(--accent-color);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+.day-entries {
+  flex: 1;
+  min-width: 0;
+  padding-left: 1.5rem;
+}
+
+.archive-item {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.55rem 0.75rem;
+  margin-bottom: 4px;
+  border-radius: var(--radius-md);
+  transition: all var(--transition-base);
+  background: transparent;
+}
+
+.archive-item:last-child {
+  margin-bottom: 0;
+}
+
+.archive-item:hover {
+  background: var(--paper-surface-muted);
+  box-shadow: var(--shadow-sm);
+}
+
+.archive-item.entry-private .kind-tag,
+.archive-item.entry-private .entry-title,
+.archive-item.entry-private .time-tag {
+  opacity: 0.65;
+  transition: opacity var(--transition-base), color var(--transition-base);
+}
+
+.archive-item.entry-private:hover .kind-tag,
+.archive-item.entry-private:hover .entry-title,
+.archive-item.entry-private:hover .time-tag {
+  opacity: 0.95;
+}
+
+.kind-tag {
+  font-family: var(--font-serif);
+  font-size: 0.8rem;
+  flex-shrink: 0;
+  letter-spacing: 0.02em;
+}
+
+.kind-post {
+  color: var(--text-hint);
+}
+
+.kind-album {
+  color: var(--accent-color);
+  opacity: 0.88;
+  font-weight: 600;
+}
+
+.entry-title {
+  font-family: var(--font-hand);
+  font-size: 1.12rem;
+  color: var(--text-main);
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: break-word;
+  cursor: pointer;
+  transition: color var(--transition-base);
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.archive-item:hover .entry-title {
+  color: var(--accent-color);
+}
+
+.entry-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.time-tag {
+  font-family: var(--font-hand);
+  font-size: 0.78rem;
+  color: var(--accent-color);
+  background: var(--accent-tint-soft);
+  border: 1px solid var(--accent-tint-mid);
+  border-radius: var(--radius-md);
+  padding: 1px 6px;
+  line-height: 1.35;
+  opacity: 0.88;
+  cursor: help;
+  transition: opacity var(--transition-base), background-color var(--transition-base);
+}
+
+.archive-item:hover .time-tag {
+  opacity: 1;
+  background: var(--accent-tint);
+}
+
+.private-tag {
+  font-size: 0.72rem;
+  color: var(--accent-color);
+  font-family: var(--font-hand);
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  opacity: 0.75;
+  white-space: nowrap;
+}
+
+.private-tag i {
+  font-size: 0.75rem;
+}
+
+.archive-scroll-status {
+  margin-top: 1.5rem;
+  padding-top: 1.15rem;
+  border-top: 1px dashed var(--line-soft);
+  text-align: center;
+  font-family: var(--font-hand);
+  font-size: 0.85rem;
+  color: var(--text-hint);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+}
+
+.archive-scroll-status.is-loading {
+  cursor: pointer;
+  color: var(--accent-color);
+  opacity: 0.82;
+}
+
+.archive-scroll-status.is-loading:hover {
+  opacity: 1;
+}
+
 @media (max-width: 768px) {
-  .archive-summary-bar {
-    padding: 0.8rem 1rem;
+  .archive-dropdown-menu {
+    left: 0;
+    right: auto;
+    max-width: calc(100vw - 3rem);
   }
 
-  .archive-timeline {
-    padding-left: 1.35rem;
+  .timeline {
+    padding-left: 8px;
   }
 
-  .archive-timeline::before {
-    left: 0.34rem;
+  .timeline::before {
+    left: 62px;
   }
 
-  .timeline-year-head::before {
-    left: -1.32rem;
+  .year-marker::before {
+    left: 55px;
   }
 
-  .timeline-dot {
-    left: -1.18rem;
+  .date-col {
+    width: 58px;
+    padding-right: 14px;
   }
 
-  .timeline-meta {
-    margin-left: 0;
-    width: 100%;
-    padding-left: 3.4rem;
+  .day-group::after {
+    left: 56px;
+  }
+
+  .day-num {
+    font-size: 1.12rem;
+  }
+
+  .month-label {
+    font-size: 0.78rem;
+  }
+
+  .month-only {
+    font-size: 0.84rem;
+  }
+
+  .year-marker-inner {
+    margin-left: 88px;
+    gap: 0.35rem;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+  }
+
+  .year-cn {
+    font-size: 1.5rem;
+  }
+
+  .year-marker-inner .year-ganzhi {
+    display: none;
+  }
+
+  .year-count {
+    font-size: 0.8rem;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .archive-item {
+    flex-wrap: wrap;
+    gap: 0.3rem 0.45rem;
+    padding: 0.45rem 0.5rem;
+  }
+
+  .entry-title {
+    font-size: 1.02rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .year-cn {
+    font-size: 1.38rem;
+  }
+
+  .year-count {
+    font-size: 0.76rem;
   }
 }

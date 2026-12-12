@@ -155,12 +155,12 @@ export const AdminPostsPage: FC<AdminPostsPageProps> = ({
           </form>
         </div>
 
-        {/* 批量操作条（由 batch-selector.js 控制显示） */}
-        <div id="posts-batch-bar" class="batch-bar">
-          <span class="batch-bar-info font-serif">
-            已勾选 <strong id="posts-batch-count">0</strong> 篇文章
-          </span>
-          <div class="batch-bar-actions">
+        {/* 批量操作条（由 batch-selector.js 控制显示与计数文本） */}
+        <div id="posts-batch-bar" class="batch-bar hidden">
+          <strong id="posts-batch-count" class="batch-count">
+            已选 0 项
+          </strong>
+          <div class="batch-actions">
             <select id="batch-cat-select" class="form-input batch-cat-select" aria-label="批量修改目标分类">
               <option value="0">归为未分类</option>
               {categories.map((cat) => (
@@ -318,6 +318,7 @@ export const AdminPostsPage: FC<AdminPostsPageProps> = ({
                               type="button"
                               class="btn btn-outline btn-xs"
                               data-action="open-attachments"
+                              data-att-count-btn={String(p.id)}
                               data-id={String(p.id)}
                               data-title={p.title}
                             >
@@ -415,11 +416,11 @@ export const AdminPostsPage: FC<AdminPostsPageProps> = ({
               </h3>
             </div>
 
-            <div id="cats-batch-bar" class="batch-bar">
-              <span class="batch-bar-info font-serif">
-                已勾选 <strong id="cats-batch-count">0</strong> 个分类
-              </span>
-              <div class="batch-bar-actions">
+            <div id="cats-batch-bar" class="batch-bar hidden">
+              <strong id="cats-batch-count" class="batch-count">
+                已选 0 项
+              </strong>
+              <div class="batch-actions">
                 <button type="button" class="btn btn-danger btn-sm" data-action="batch-delete-cats">
                   <i class="ph ph-trash" aria-hidden="true" /> 批量删除分类
                 </button>
@@ -498,22 +499,23 @@ export const AdminPostsPage: FC<AdminPostsPageProps> = ({
         </div>
       </section>
 
-      {/* 单篇文章附件管理弹窗 */}
+      {/* 单篇文章附件管理弹窗（对齐 03-components.css 宣纸模态样式） */}
       <div
         id="post-attachments-modal"
         class="modal-overlay"
         role="dialog"
         aria-modal="true"
+        aria-hidden="true"
         aria-labelledby="att-modal-title"
       >
-        <div class="modal-card modal-card-lg">
-          <div class="modal-header">
+        <div class="modal-content modal-wide">
+          <div class="modal-head">
             <h3 id="att-modal-title" class="font-serif">
               <i class="ph ph-paperclip" aria-hidden="true" /> 文章附件管理
             </h3>
             <button
               type="button"
-              class="modal-close"
+              class="sy-dialog-close"
               data-action="close-attachments-modal"
               aria-label="关闭"
             >

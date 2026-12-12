@@ -277,6 +277,11 @@
   font-size: 0.84rem;
   line-height: 1.55;
 }
+.test-result.is-loading {
+  background: var(--paper-soft);
+  border: 1px dashed var(--line-color);
+  color: var(--text-muted);
+}
 .test-result.is-ok {
   background: var(--ok-tint);
   border: 1px solid var(--ok-border-soft);

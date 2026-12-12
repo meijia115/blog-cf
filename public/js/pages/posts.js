@@ -1,24 +1,12 @@
 /**
  * 前台岁月日志列表 & 文章正文交互脚本（纯 ES Module，零全局函数污染）
- * - 目录页：年份干支卷折叠、点击加密文章弹出宣纸口令框解锁
- * - 正文页：展卷候墨图片渐显、点击图片全屏灯箱、代码块一键复制、目录跟随高亮、加密文章内联解锁
+ * - 目录页：点击加密文章弹出宣纸口令框解锁（年份卷折叠采用原生 <details>）
+ * - 正文页：展卷候墨图片渐显、点击图片全屏灯箱、代码块一键复制、目录折叠与跟随高亮、加密文章内联解锁
  */
 import { apiJson } from '../components/http.js';
 import { showToast } from '../components/dialog.js';
 
-/* ==================== 1. 年份卷折叠 ==================== */
-function initVolumeFolding() {
-  document.addEventListener('click', (event) => {
-    const btn = event.target instanceof Element ? event.target.closest('[data-action="toggle-volume"]') : null;
-    if (!btn) return;
-    const section = btn.closest('.year-volume');
-    if (!section) return;
-    const collapsed = section.classList.toggle('is-collapsed');
-    btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
-  });
-}
-
-/* ==================== 2. 加密文章弹窗 & 内联解锁 ==================== */
+/* ==================== 1. 加密文章弹窗 & 内联解锁 ==================== */
 function initEncryptUnlock() {
   const modal = document.getElementById('encrypt-modal');
   const modalForm = document.getElementById('encrypt-unlock-form');
@@ -30,7 +18,8 @@ function initEncryptUnlock() {
 
   const closeModal = () => {
     if (!modal) return;
-    modal.classList.remove('open');
+    modal.classList.remove('is-open');
+    modal.setAttribute('aria-hidden', 'true');
     if (errEl) {
       errEl.textContent = '';
       errEl.classList.add('hidden');
@@ -64,7 +53,8 @@ function initEncryptUnlock() {
         errEl.textContent = '';
         errEl.classList.add('hidden');
       }
-      modal.classList.add('open');
+      modal.classList.add('is-open');
+      modal.setAttribute('aria-hidden', 'false');
       if (pwdInput instanceof HTMLInputElement) {
         pwdInput.value = '';
         window.setTimeout(() => pwdInput.focus(), 40);
@@ -73,7 +63,7 @@ function initEncryptUnlock() {
   });
 
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && modal && modal.classList.contains('open')) {
+    if (e.key === 'Escape' && modal && modal.classList.contains('is-open')) {
       closeModal();
     }
   });
@@ -154,7 +144,7 @@ function initEncryptUnlock() {
   }
 }
 
-/* ==================== 3. 展卷候墨图片加载骨架 ==================== */
+/* ==================== 2. 展卷候墨图片加载骨架 ==================== */
 function initInkImageStages() {
   const body = document.getElementById('post-article-body');
   if (!body) return;
@@ -175,7 +165,7 @@ function initInkImageStages() {
   }
 }
 
-/* ==================== 4. 正文图片全屏看图灯箱 ==================== */
+/* ==================== 3. 正文图片全屏看图灯箱 ==================== */
 function initPostLightbox() {
   const body = document.getElementById('post-article-body');
   const lightbox = document.getElementById('post-lightbox');
@@ -185,55 +175,59 @@ function initPostLightbox() {
   if (!body || !lightbox || !(plbImg instanceof HTMLImageElement)) return;
 
   const images = Array.from(body.querySelectorAll('img[data-lightbox="post-img"]'));
-  if (images.length === 0) return;
-
   let currentIndex = 0;
 
+  const close = () => {
+    lightbox.classList.remove('is-open');
+    lightbox.setAttribute('aria-hidden', 'true');
+    document.body.style.overflow = '';
+  };
+
   const showAt = (idx) => {
+    if (images.length === 0) return;
     currentIndex = (idx + images.length) % images.length;
     const img = images[currentIndex];
     plbImg.src = img.currentSrc || img.src;
     plbImg.alt = img.alt || '';
     if (plbCaption) plbCaption.textContent = img.alt || '';
-    if (plbCounter) plbCounter.textContent = images.length > 1 ? `${currentIndex + 1} / ${images.length}` : '';
-    const single = images.length <= 1;
-    for (const nav of lightbox.querySelectorAll('.plb-nav')) {
-      nav.classList.toggle('hidden', single);
+    if (plbCounter) {
+      plbCounter.textContent = images.length > 1 ? `${currentIndex + 1} / ${images.length}` : '';
     }
-    lightbox.classList.add('open');
+    lightbox.classList.toggle('is-single', images.length <= 1);
+    lightbox.classList.add('is-open');
+    lightbox.setAttribute('aria-hidden', 'false');
     document.body.style.overflow = 'hidden';
   };
-
-  const close = () => {
-    lightbox.classList.remove('open');
-    document.body.style.overflow = '';
-  };
-
-  images.forEach((img, idx) => {
-    img.addEventListener('click', () => showAt(idx));
-  });
 
   lightbox.addEventListener('click', (event) => {
     const target = event.target instanceof Element ? event.target : null;
     if (!target) return;
-    if (target === lightbox || target.closest('[data-action="plb-close"]')) {
-      close();
-    } else if (target.closest('[data-action="plb-prev"]')) {
+    if (target.closest('[data-action="plb-prev"]')) {
       showAt(currentIndex - 1);
     } else if (target.closest('[data-action="plb-next"]')) {
       showAt(currentIndex + 1);
+    } else if (
+      target === lightbox ||
+      target === plbImg ||
+      target.closest('[data-action="plb-close"]')
+    ) {
+      close();
     }
   });
 
   document.addEventListener('keydown', (event) => {
-    if (!lightbox.classList.contains('open')) return;
+    if (!lightbox.classList.contains('is-open')) return;
     if (event.key === 'Escape') close();
     else if (event.key === 'ArrowLeft') showAt(currentIndex - 1);
     else if (event.key === 'ArrowRight') showAt(currentIndex + 1);
   });
+
+  images.forEach((img, idx) => {
+    img.addEventListener('click', () => showAt(idx));
+  });
 }
 
-/* ==================== 5. 代码块一键复制 ==================== */
+/* ==================== 4. 代码块一键复制 ==================== */
 function initCodeCopy() {
   document.addEventListener('click', async (event) => {
     const btn = event.target instanceof Element ? event.target.closest('[data-action="copy-code"]') : null;
@@ -257,11 +251,11 @@ function initCodeCopy() {
         ta.remove();
       }
       const prevHtml = btn.innerHTML;
-      btn.classList.add('is-copied');
+      btn.classList.add('copied');
       btn.innerHTML = '<i class="ph ph-check" aria-hidden="true"></i> 已复制';
       showToast('代码已复制到剪贴板');
       window.setTimeout(() => {
-        btn.classList.remove('is-copied');
+        btn.classList.remove('copied');
         btn.innerHTML = prevHtml;
       }, 1800);
     } catch {
@@ -270,11 +264,19 @@ function initCodeCopy() {
   });
 }
 
-/* ==================== 6. 文章目录跟随高亮与移动端抽屉 ==================== */
+/* ==================== 5. 文章目录折叠与滚动跟随高亮 ==================== */
 function initArticleToc() {
-  const aside = document.getElementById('article-toc-aside');
+  const aside = document.getElementById('article-toc');
+  const toggleBtn = document.getElementById('article-toc-toggle');
   const list = document.getElementById('article-toc-list');
   if (!aside || !list) return;
+
+  if (toggleBtn instanceof HTMLButtonElement) {
+    toggleBtn.addEventListener('click', () => {
+      const collapsed = aside.classList.toggle('is-collapsed');
+      toggleBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+    });
+  }
 
   const links = Array.from(list.querySelectorAll('a[data-toc-id]'));
   if (links.length === 0) return;
@@ -315,26 +317,8 @@ function initArticleToc() {
     { passive: true }
   );
   syncActive();
-
-  document.addEventListener('click', (event) => {
-    const target = event.target instanceof Element ? event.target : null;
-    if (!target) return;
-    if (target.closest('[data-action="toggle-mobile-toc"]')) {
-      aside.classList.toggle('is-open');
-      return;
-    }
-    if (target.closest('[data-action="close-mobile-toc"]')) {
-      aside.classList.remove('is-open');
-      return;
-    }
-    const tocLink = target.closest('#article-toc-list a[data-toc-id]');
-    if (tocLink) {
-      aside.classList.remove('is-open');
-    }
-  });
 }
 
-initVolumeFolding();
 initEncryptUnlock();
 initInkImageStages();
 initPostLightbox();

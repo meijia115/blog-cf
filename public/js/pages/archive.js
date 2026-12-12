@@ -1,24 +1,32 @@
 /**
  * 前台文章归档时间轴交互脚本（纯 ES Module）
- * - 自定义宣纸年份下拉跳转（若目标年份尚在懒加载队列中，自动展开至该年份再平滑定位）
- * - IntersectionObserver 滚动分批展开 <template class="archive-batch">
+ * - 自定义宣纸年份下拉跳转（若目标年份尚在懒加载队列中，自动连续展开直至该年份再平滑定位）
+ * - IntersectionObserver 滚动分批展开 <template class="archive-batch">，并智能合并跨批同年分组
  */
 
 function initArchivePage() {
   const timeline = document.getElementById('archive-timeline');
   const sentinel = document.getElementById('archive-sentinel');
-  const trigger = document.getElementById('archive-year-trigger');
+  const dropdown = document.getElementById('archive-dropdown');
+  const trigger = document.getElementById('archive-dropdown-btn');
   const menu = document.getElementById('archive-year-menu');
-  const label = document.getElementById('archive-year-label');
+  const label = document.getElementById('archive-dropdown-label');
 
-  const getPendingTemplates = () => Array.from(document.querySelectorAll('template.archive-batch'));
+  let loadedCount = Number(sentinel?.getAttribute('data-loaded') || 0);
+  const totalCount = Number(sentinel?.getAttribute('data-total') || 0);
 
   const updateSentinel = () => {
     if (!sentinel) return;
-    const remain = getPendingTemplates().length;
+    const remain = document.querySelectorAll('template.archive-batch').length;
+    sentinel.setAttribute('data-loaded', String(loadedCount));
     if (remain === 0) {
-      sentinel.classList.add('is-done');
-      sentinel.textContent = '—— 卷尾已至，岁月可期 ——';
+      sentinel.classList.remove('is-loading');
+      sentinel.innerHTML =
+        `<i class="ph ph-seal-check" aria-hidden="true"></i> <span>已展至长卷尽头（共 ${totalCount} 项）</span>`;
+    } else {
+      sentinel.classList.add('is-loading');
+      sentinel.innerHTML =
+        `<i class="ph ph-scroll" aria-hidden="true"></i> <span>向下滚动继续展卷（已展 ${loadedCount} / ${totalCount} 项）</span>`;
     }
   };
 
@@ -29,11 +37,40 @@ function initArchivePage() {
       updateSentinel();
       return false;
     }
-    timeline.appendChild(tpl.content.cloneNode(true));
+
+    const batchItems = Number(tpl.getAttribute('data-items') || 0);
+    const frag = tpl.content.cloneNode(true);
+    const nodes = Array.from(frag.childNodes);
+
+    for (const node of nodes) {
+      if (node instanceof HTMLElement && node.classList.contains('year-cont')) {
+        const targetYearId = node.getAttribute('data-append-to') || '';
+        const targetYearSection = targetYearId ? document.getElementById(targetYearId) : null;
+        const entriesBox = targetYearSection?.querySelector('.year-entries');
+        if (entriesBox) {
+          while (node.firstChild) {
+            entriesBox.appendChild(node.firstChild);
+          }
+          continue;
+        }
+      }
+      timeline.appendChild(node);
+    }
+
     tpl.remove();
+    loadedCount = Math.min(totalCount || loadedCount + batchItems, loadedCount + batchItems);
     updateSentinel();
     return true;
   };
+
+  // 点击底部状态条作为手动加载兜底
+  if (sentinel) {
+    sentinel.addEventListener('click', () => {
+      if (sentinel.classList.contains('is-loading')) {
+        revealNextBatch();
+      }
+    });
+  }
 
   // 滚动分批懒加载
   if (sentinel && 'IntersectionObserver' in window) {
@@ -47,42 +84,55 @@ function initArchivePage() {
           }
         }
       },
-      { rootMargin: '280px 0px' }
+      { rootMargin: '260px 0px' }
     );
     observer.observe(sentinel);
   } else {
-    // 兜底：无 IntersectionObserver 时直接全部展开
     while (revealNextBatch()) {
-      // expand all
+      // 无 IntersectionObserver 时直接全部展开
     }
   }
 
-  // 年份下拉菜单与按需展开跳转
-  if (trigger && menu) {
+  // 自定义宣纸年份下拉菜单与按需展开跳转
+  if (dropdown && trigger && menu) {
     const closeMenu = () => {
-      menu.classList.add('hidden');
+      dropdown.classList.remove('is-open');
       trigger.setAttribute('aria-expanded', 'false');
+    };
+
+    const openMenu = () => {
+      dropdown.classList.add('is-open');
+      trigger.setAttribute('aria-expanded', 'true');
     };
 
     trigger.addEventListener('click', (event) => {
       event.stopPropagation();
-      const willOpen = menu.classList.contains('hidden');
-      menu.classList.toggle('hidden', !willOpen);
-      trigger.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+      if (dropdown.classList.contains('is-open')) {
+        closeMenu();
+      } else {
+        openMenu();
+      }
     });
 
     menu.addEventListener('click', (event) => {
-      const opt = event.target instanceof Element ? event.target.closest('[data-jump-year]') : null;
+      const opt = event.target instanceof Element ? event.target.closest('.archive-dropdown-opt') : null;
       if (!opt) return;
-      const year = opt.getAttribute('data-jump-year');
-      if (!year) return;
-      if (label) label.textContent = `${year} 年`;
+
+      const targetId = opt.getAttribute('data-target') || '';
+      const displayLabel = opt.getAttribute('data-label') || opt.getAttribute('data-year') || '';
+      if (!targetId) return;
+
+      if (label && displayLabel) label.textContent = displayLabel;
+      for (const item of menu.querySelectorAll('.archive-dropdown-opt')) {
+        const active = item === opt;
+        item.classList.toggle('is-active', active);
+        item.setAttribute('aria-selected', active ? 'true' : 'false');
+      }
       closeMenu();
 
-      // 若目标年份节点尚未挂载，连续展开批次直到出现
-      let targetEl = document.getElementById(`archive-year-${year}`);
+      let targetEl = document.getElementById(targetId);
       while (!targetEl && revealNextBatch()) {
-        targetEl = document.getElementById(`archive-year-${year}`);
+        targetEl = document.getElementById(targetId);
       }
       if (targetEl) {
         targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -90,13 +140,15 @@ function initArchivePage() {
     });
 
     document.addEventListener('click', (event) => {
-      if (!menu.classList.contains('hidden') && !menu.contains(event.target) && !trigger.contains(event.target)) {
+      if (dropdown.classList.contains('is-open') && !dropdown.contains(event.target)) {
         closeMenu();
       }
     });
 
     document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape') closeMenu();
+      if (event.key === 'Escape' && dropdown.classList.contains('is-open')) {
+        closeMenu();
+      }
     });
   }
 }

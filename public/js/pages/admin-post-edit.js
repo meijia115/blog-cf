@@ -30,8 +30,28 @@ function countWords(text) {
   return { words, minutes };
 }
 
-function formatNowForInput() {
+function formatNowForInput(timeZone) {
   const now = new Date();
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: timeZone || 'Asia/Shanghai',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).formatToParts(now);
+    const map = {};
+    for (const part of parts) {
+      if (part.type !== 'literal') map[part.type] = part.value;
+    }
+    if (map.year && map.month && map.day && map.hour && map.minute) {
+      return `${map.year}-${map.month}-${map.day}T${map.hour}:${map.minute}`;
+    }
+  } catch {
+    // 无效时区回退到浏览器本地时间
+  }
   const pad = (n) => String(n).padStart(2, '0');
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
 }
@@ -40,6 +60,8 @@ function initPostEditor() {
   const init = loadInitialData();
   const state = {
     postId: Number(init.postId || 0),
+    status: init.postStatus === 'published' ? 'published' : 'draft',
+    siteTimezone: String(init.siteTimezone || 'Asia/Shanghai'),
     passwordSet: Boolean(init.passwordSet),
     aiReady: Boolean(init.aiReady),
     attachments: Array.isArray(init.attachments) ? init.attachments : [],
@@ -414,8 +436,7 @@ function initPostEditor() {
       focus: () => toggleFocusMode(),
       ai: () => toggleAiDrawer(true),
       onSave: () => {
-        const isPub = document.getElementById('btn-publish-post')?.textContent?.includes('更新');
-        savePost(isPub ? 'published' : 'draft', false);
+        savePost(state.status === 'published' ? 'published' : 'draft', false);
       },
     },
   });
@@ -487,9 +508,20 @@ function initPostEditor() {
         viewLinkEl.href = `/post/${state.postId}`;
         viewLinkEl.classList.remove('hidden');
       }
+      state.status = status === 'published' ? 'published' : 'draft';
       const pubBtn = document.getElementById('btn-publish-post');
-      if (pubBtn && status === 'published') {
-        pubBtn.innerHTML = '<i class="ph ph-paper-plane-tilt" aria-hidden="true"></i> 更新文章';
+      if (pubBtn) {
+        pubBtn.innerHTML =
+          state.status === 'published'
+            ? '<i class="ph ph-paper-plane-tilt" aria-hidden="true"></i> 更新文章'
+            : '<i class="ph ph-paper-plane-tilt" aria-hidden="true"></i> 发布文章';
+      }
+      const schedBanner = document.getElementById('scheduled-publish-banner');
+      if (schedBanner) {
+        const nowStr = formatNowForInput(state.siteTimezone);
+        const curVal = pubAtEl instanceof HTMLInputElement ? pubAtEl.value : '';
+        const stillScheduled = state.status === 'published' && curVal > nowStr;
+        schedBanner.classList.toggle('hidden', !stillScheduled);
       }
 
       const timeStr = new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
@@ -516,8 +548,7 @@ function initPostEditor() {
     localBackupTimer = window.setTimeout(saveLocalBackup, 600);
 
     // 新稿或草稿状态每 15 秒静默自动保存到云端草稿（避免误覆盖已发布文章）
-    const isAlreadyPublished = document.getElementById('btn-publish-post')?.textContent?.includes('更新');
-    if (!isAlreadyPublished) {
+    if (state.status !== 'published') {
       window.clearTimeout(cloudAutosaveTimer);
       cloudAutosaveTimer = window.setTimeout(() => {
         if (state.dirty && (titleEl.value.trim() || contentEl.value.trim().length > 10)) {
@@ -876,7 +907,7 @@ function initPostEditor() {
       savePost('published', false);
     } else if (action === 'set-now-time') {
       if (pubAtEl instanceof HTMLInputElement) {
-        pubAtEl.value = formatNowForInput();
+        pubAtEl.value = formatNowForInput(state.siteTimezone);
         markDirty();
       }
     } else if (action === 'restore-local-draft' && pendingLocalDraft) {

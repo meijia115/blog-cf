@@ -52,7 +52,7 @@ const TYPE_LABELS = {
 };
 
 const BUSINESS_ALLOWED = {
-  post: ['s3', 'openlist'],
+  post: ['s3', 'r2_native'],
   album: ['s3', 'openlist'],
   drive: ['s3', 'openlist'],
   backup: ['r2_native', 's3'],
@@ -118,7 +118,7 @@ function initSealPreview() {
   });
 }
 
-function setAiTestBanner(ok, message) {
+function setAiTestBanner(status, message) {
   const el = document.getElementById('ai-test-result');
   if (!el) return;
   if (!message) {
@@ -126,7 +126,9 @@ function setAiTestBanner(ok, message) {
     el.textContent = '';
     return;
   }
-  el.className = `test-result ${ok ? 'is-ok' : 'is-err'}`;
+  const cls =
+    status === 'loading' ? 'is-loading' : status === 'ok' || status === true ? 'is-ok' : 'is-err';
+  el.className = `test-result ${cls}`;
   el.textContent = message;
 }
 
@@ -189,6 +191,89 @@ function initAiProviderToggle() {
       }
     });
   }
+}
+
+function initAiActions() {
+  document.addEventListener('click', async (event) => {
+    const target = event.target instanceof Element ? event.target.closest('[data-action]') : null;
+    if (!target) return;
+    const action = target.getAttribute('data-action');
+    if (action !== 'fetch-ai-models' && action !== 'test-ai-conn') return;
+
+    const btn = target instanceof HTMLButtonElement ? target : null;
+    const prevHtml = btn ? btn.innerHTML : '';
+
+    if (action === 'fetch-ai-models') {
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="ph ph-spinner" aria-hidden="true"></i> 拉取中...';
+      }
+      setAiTestBanner('loading', '正在拉取可用模型列表，请稍候...');
+      try {
+        const res = await apiJson('/api/admin/ai/models', getAiFormPayload());
+        if (!res.ok) {
+          setAiTestBanner('err', res.error);
+          showToast(res.error, 3800);
+          return;
+        }
+        const models = Array.isArray(res.data.models) ? res.data.models : [];
+        const picker = document.getElementById('ai-model-picker');
+        const modelInput = document.getElementById('cfg-ai-model');
+        if (picker instanceof HTMLSelectElement) {
+          picker.innerHTML = '';
+          const placeholder = document.createElement('option');
+          placeholder.value = '';
+          placeholder.textContent = `请选择模型（共 ${models.length} 个）`;
+          picker.appendChild(placeholder);
+          const curVal = modelInput instanceof HTMLInputElement ? modelInput.value.trim() : '';
+          for (const item of models) {
+            const opt = document.createElement('option');
+            opt.value = item.id;
+            opt.textContent = item.label && item.label !== item.id ? `${item.id} · ${item.label}` : item.id;
+            if (curVal && item.id === curVal) opt.selected = true;
+            picker.appendChild(opt);
+          }
+          picker.classList.remove('hidden');
+        }
+        const okMsg = `已拉取 ${models.length} 个可用模型，可在下拉框中直接选择`;
+        setAiTestBanner('ok', okMsg);
+        showToast(okMsg);
+      } catch {
+        const errMsg = '网络异常，无法拉取模型列表';
+        setAiTestBanner('err', errMsg);
+        showToast(errMsg, 3600);
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = prevHtml;
+        }
+      }
+      return;
+    }
+
+    if (action === 'test-ai-conn') {
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="ph ph-spinner" aria-hidden="true"></i> 测试连接中...';
+      }
+      setAiTestBanner('loading', '正在向模型发送连通性测试，请稍候...');
+      try {
+        const res = await apiJson('/api/admin/ai/test', getAiFormPayload());
+        const msg = res.ok ? res.data.message : res.error;
+        setAiTestBanner(res.ok ? 'ok' : 'err', msg);
+        showToast(msg, res.ok ? 3200 : 4500);
+      } catch {
+        const errMsg = '网络异常，AI 连接测试失败';
+        setAiTestBanner('err', errMsg);
+        showToast(errMsg, 3600);
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = prevHtml;
+        }
+      }
+    }
+  });
 }
 
 function initSettingsForms() {
@@ -386,7 +471,7 @@ function syncBindingSelects() {
 
 /* ==================== 存储空间弹窗 CRUD ==================== */
 
-function setStorageTestBanner(ok, message) {
+function setStorageTestBanner(status, message) {
   const el = document.getElementById('st-test-result');
   if (!el) return;
   if (!message) {
@@ -394,7 +479,9 @@ function setStorageTestBanner(ok, message) {
     el.textContent = '';
     return;
   }
-  el.className = `test-result ${ok ? 'is-ok' : 'is-err'}`;
+  const cls =
+    status === 'loading' ? 'is-loading' : status === 'ok' || status === true ? 'is-ok' : 'is-err';
+  el.className = `test-result ${cls}`;
   el.textContent = message;
 }
 
@@ -625,58 +712,6 @@ function initStorageCenter() {
       return;
     }
 
-    if (action === 'fetch-ai-models') {
-      const btn = target;
-      if (btn instanceof HTMLButtonElement) btn.disabled = true;
-      setAiTestBanner(true, '正在拉取可用模型列表...');
-      try {
-        const res = await apiJson('/api/admin/ai/models', getAiFormPayload());
-        if (!res.ok) {
-          setAiTestBanner(false, res.error);
-          return;
-        }
-        const models = Array.isArray(res.data.models) ? res.data.models : [];
-        const picker = document.getElementById('ai-model-picker');
-        const modelInput = document.getElementById('cfg-ai-model');
-        if (picker instanceof HTMLSelectElement) {
-          picker.innerHTML = '';
-          const placeholder = document.createElement('option');
-          placeholder.value = '';
-          placeholder.textContent = `请选择模型（共 ${models.length} 个）`;
-          picker.appendChild(placeholder);
-          const curVal = modelInput instanceof HTMLInputElement ? modelInput.value.trim() : '';
-          for (const item of models) {
-            const opt = document.createElement('option');
-            opt.value = item.id;
-            opt.textContent = item.label && item.label !== item.id ? `${item.id} · ${item.label}` : item.id;
-            if (curVal && item.id === curVal) opt.selected = true;
-            picker.appendChild(opt);
-          }
-          picker.classList.remove('hidden');
-        }
-        setAiTestBanner(true, `已拉取 ${models.length} 个可用模型，可在下拉框中直接选择`);
-      } catch {
-        setAiTestBanner(false, '网络异常，无法拉取模型列表');
-      } finally {
-        if (btn instanceof HTMLButtonElement) btn.disabled = false;
-      }
-      return;
-    }
-
-    if (action === 'test-ai-conn') {
-      const btn = target;
-      if (btn instanceof HTMLButtonElement) btn.disabled = true;
-      setAiTestBanner(true, '正在向模型发送连通性测试...');
-      try {
-        const res = await apiJson('/api/admin/ai/test', getAiFormPayload());
-        setAiTestBanner(res.ok, res.ok ? res.data.message : res.error);
-      } catch {
-        setAiTestBanner(false, '网络异常，AI 连接测试失败');
-      } finally {
-        if (btn instanceof HTMLButtonElement) btn.disabled = false;
-      }
-      return;
-    }
 
     if (action === 'open-storage-modal') {
       openStorageModal(null);
@@ -696,7 +731,7 @@ function initStorageCenter() {
     if (action === 'test-storage-form') {
       const btn = target;
       if (btn instanceof HTMLButtonElement) btn.disabled = true;
-      setStorageTestBanner(true, '正在发起连接与读写权限检测...');
+      setStorageTestBanner('loading', '正在发起连接与读写权限检测...');
       try {
         const res = await apiJson('/api/admin/storage/test', buildStorageFormPayload());
         setStorageTestBanner(res.ok, res.ok ? res.data.message : res.error);
@@ -833,6 +868,7 @@ function initStorageCenter() {
 loadInitialState();
 initSealPreview();
 initAiProviderToggle();
+initAiActions();
 initSettingsForms();
 initPasswordForm();
 initStorageCenter();

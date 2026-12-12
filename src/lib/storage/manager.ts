@@ -29,8 +29,8 @@ export const BUSINESS_LIST: ReadonlyArray<BusinessMeta> = [
   {
     key: 'post',
     label: '文章配图与附件',
-    desc: '写作时上传的插图与附件（推荐绑定 S3/R2 兼容空间，支持浏览器直传；未绑定时自动回退至内置 R2）',
-    allowedTypes: ['s3', 'openlist'],
+    desc: '写作时上传的插图与附件（仅支持 S3/R2 兼容空间直传或内置 R2 绑定；未绑定时默认使用内置 R2）',
+    allowedTypes: ['s3', 'r2_native'],
     defaultRoot: 'posts',
   },
   {
@@ -313,6 +313,7 @@ export interface ResolvedPostStorage {
   s3Driver?: S3Driver;
   r2Driver?: R2NativeDriver;
   uploadOrigin?: string;
+  fallbackNotice?: string;
 }
 
 /**
@@ -344,17 +345,27 @@ export async function resolvePostStorage(env: Bindings): Promise<ResolvedPostSto
     };
   }
 
+  const openlistNotice =
+    bound && bound.type === 'openlist'
+      ? `文章业务当前绑定了 OpenList「${bound.name}」，编辑器粘贴/拖拽上传已自动改用内置 R2 存储（如需外链直传请改绑 S3/R2 存储空间）。`
+      : undefined;
+
   if (env.R2) {
-    const r2Row = await env.DB.prepare(
-      "SELECT * FROM storages WHERE type = 'r2_native' ORDER BY id ASC LIMIT 1"
-    ).first<StorageRow>();
-    const r2Root = joinPath(cleanPath(r2Row?.root || ''), 'posts');
+    const r2Row =
+      bound && bound.type === 'r2_native'
+        ? bound
+        : await env.DB.prepare(
+            "SELECT * FROM storages WHERE type = 'r2_native' ORDER BY id ASC LIMIT 1"
+          ).first<StorageRow>();
+    const bindSub = bound && bound.type === 'r2_native' ? cleanPath(bound.bind_root || 'posts') : 'posts';
+    const r2Root = joinPath(cleanPath(r2Row?.root || ''), bindSub);
     return {
       storageId: Number(r2Row?.id || 0),
       storageName: r2Row?.name || '内置 R2 存储',
       mode: 'r2_native',
       rootPrefix: r2Root,
       r2Driver: new R2NativeDriver(env.R2, ''),
+      fallbackNotice: openlistNotice,
     };
   }
 
