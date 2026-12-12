@@ -3,6 +3,7 @@ import { raw } from 'hono/html';
 import { APP_VERSION, type ModuleKey, type SiteSettings } from '../../types';
 import { getSealChar } from '../../lib/seal';
 import { FrontChrome } from '../partials/front-chrome';
+import { LoginModal } from '../partials/login-modal';
 
 export interface FrontLayoutProps {
   title: string;
@@ -10,6 +11,10 @@ export interface FrontLayoutProps {
   settings: SiteSettings;
   fontBaseUrl: string;
   isAdmin?: boolean;
+  adminUsername?: string;
+  csrfToken?: string;
+  turnstileActive?: boolean;
+  turnstileSiteKey?: string;
   pageCss?: string;
   description?: string;
   keywords?: string;
@@ -23,6 +28,10 @@ export const FrontLayout: FC<PropsWithChildren<FrontLayoutProps>> = ({
   settings,
   fontBaseUrl,
   isAdmin = false,
+  adminUsername,
+  csrfToken = '',
+  turnstileActive = false,
+  turnstileSiteKey = '',
   pageCss,
   description,
   keywords,
@@ -53,6 +62,7 @@ export const FrontLayout: FC<PropsWithChildren<FrontLayoutProps>> = ({
             name="viewport"
             content="width=device-width, initial-scale=1.0, viewport-fit=cover"
           />
+          {csrfToken && <meta name="csrf-token" content={csrfToken} />}
           <title>{title}</title>
           <link
             rel="icon"
@@ -76,7 +86,10 @@ export const FrontLayout: FC<PropsWithChildren<FrontLayoutProps>> = ({
             <link rel="stylesheet" href={`${fontBaseUrl}/fonts.css?v=${APP_VERSION}`} />
           )}
         </head>
-        <body class={isAdmin ? 'is-admin' : undefined}>
+        <body
+          class={isAdmin ? 'is-admin' : undefined}
+          data-admin={isAdmin ? '1' : '0'}
+        >
           {showProgress && (
             <div class="reading-progress" id="reading-progress" aria-hidden="true" />
           )}
@@ -94,6 +107,13 @@ export const FrontLayout: FC<PropsWithChildren<FrontLayoutProps>> = ({
             <FrontChrome active={active} settings={settings} />
             {children}
           </div>
+
+          <LoginModal
+            isAdmin={isAdmin}
+            adminUsername={adminUsername}
+            turnstileActive={turnstileActive}
+            turnstileSiteKey={turnstileSiteKey}
+          />
 
           <div id="sy-toast" class="toast" role="status" aria-live="polite" />
           <script type="module" src={`/js/core.js?v=${APP_VERSION}`} />

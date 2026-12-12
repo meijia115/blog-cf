@@ -18,10 +18,18 @@ export const NotFoundContent: FC = () => {
   );
 };
 
+export interface NotFoundOptions {
+  isAdmin?: boolean;
+  adminUsername?: string;
+  csrfToken?: string;
+  turnstileActive?: boolean;
+  turnstileSiteKey?: string;
+}
+
 export function renderNotFoundPage(
   settings: SiteSettings,
   fontBaseUrl: string,
-  isAdmin = false
+  options: NotFoundOptions = {}
 ) {
   return (
     <FrontLayout
@@ -29,7 +37,11 @@ export function renderNotFoundPage(
       active="not-found"
       settings={settings}
       fontBaseUrl={fontBaseUrl}
-      isAdmin={isAdmin}
+      isAdmin={options.isAdmin}
+      adminUsername={options.adminUsername}
+      csrfToken={options.csrfToken}
+      turnstileActive={options.turnstileActive}
+      turnstileSiteKey={options.turnstileSiteKey}
       pageCss="not-found"
       noindex={true}
       showProgress={false}

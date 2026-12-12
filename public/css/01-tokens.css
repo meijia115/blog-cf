@@ -9,9 +9,13 @@
   --paper-color: #f7f1e3;
   --paper-card: #fdfbf6;
   --paper-soft: #faf6ec;
+  --paper-hover: #f3ecd9;
+  --paper-hover-strong: #efe6d1;
   --paper-skeleton: #f2ebda;
   --paper-cover-bg: #e8dfcc;
   --paper-white: #ffffff;
+  --paper-surface: rgba(255, 255, 255, 0.72);
+  --paper-surface-strong: rgba(255, 255, 255, 0.92);
 
   /* 线装书脊 */
   --spine-color: #2c2a29;
@@ -40,13 +44,17 @@
   --accent-color: #8b3a3a;
   --accent-hover: #a54444;
   --accent-dark: #6a1b15;
+  --accent-text-deep: #7a2d2d;
   --accent-warning: #c4493c;
   --seal: #a93226;
+  --danger-text: #b23b30;
   --danger-border: #e0c0c0;
   --gold: #bfa57d;
+  --gold-deep: #6c5736;
 
   /* 线条、装饰与状态 */
   --line-color: #dcd3b2;
+  --row-border: #eee5cf;
   --seal-bg-ink: #cfc6b4;
   --scrollbar-thumb: #b0a68f;
   --state-ok: #4a6b65;
@@ -54,11 +62,19 @@
   --state-danger: #c4493c;
 
   /* 半透明叠加色 */
-  --focus-ring: rgba(139, 58, 58, 0.06);
+  --focus-ring: rgba(139, 58, 58, 0.12);
+  --accent-tint-soft: rgba(139, 58, 58, 0.04);
   --accent-tint: rgba(139, 58, 58, 0.08);
+  --accent-border-dashed: rgba(139, 58, 58, 0.28);
   --seal-tint: rgba(169, 50, 38, 0.1);
   --seal-tag-tint: rgba(169, 50, 38, 0.08);
-  --ok-tint: rgba(74, 107, 101, 0.08);
+  --seal-shadow: rgba(139, 58, 58, 0.35);
+  --danger-tint: rgba(196, 73, 60, 0.1);
+  --danger-border-soft: rgba(196, 73, 60, 0.28);
+  --gold-tint: rgba(191, 165, 125, 0.16);
+  --gold-border-soft: rgba(191, 165, 125, 0.4);
+  --ok-tint: rgba(74, 107, 101, 0.09);
+  --ok-border-soft: rgba(74, 107, 101, 0.26);
   --gray-tint: rgba(0, 0, 0, 0.04);
   --watermark-red: rgba(139, 58, 58, 0.04);
   --watermark-ink: rgba(44, 42, 41, 0.04);
@@ -69,12 +85,13 @@
   --spine-hover-bg: rgba(255, 255, 255, 0.05);
   --spine-active-bg: rgba(32, 30, 30, 0.5);
   --backdrop-dark: rgba(0, 0, 0, 0.6);
+  --modal-backdrop: rgba(20, 18, 16, 0.55);
 
   /* 阴影体系 */
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
   --shadow-md: 0 4px 10px rgba(0, 0, 0, 0.1);
   --shadow-lg: 0 12px 28px rgba(0, 0, 0, 0.12);
-  --shadow-xl: 0 20px 50px rgba(0, 0, 0, 0.2);
+  --shadow-xl: 0 20px 50px rgba(0, 0, 0, 0.22);
   --shadow-gutter: inset 15px 0 20px -10px rgba(0, 0, 0, 0.1);
   --shadow-spine: inset -5px 0 15px rgba(0, 0, 0, 0.3);
 
@@ -82,6 +99,7 @@
   --font-serif: 'Noto Serif SC', 'Songti SC', 'STSong', 'SimSun', serif;
   --font-calli: 'Ma Shan Zheng', 'STKaiti', 'KaiTi', cursive, serif;
   --font-hand: 'LXGW WenKai Screen', 'Kaiti SC', 'STKaiti', 'KaiTi', serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   /* 圆角与动效 */
   --radius-sm: 2px;

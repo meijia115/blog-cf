@@ -11,7 +11,11 @@ homeRoute.get('/', async (c) => {
   const settings = c.get('settings');
   const dbReady = c.get('dbReady');
   const isAdmin = c.get('isAdmin');
+  const adminUser = c.get('adminUser');
   const fontBaseUrl = c.get('fontBaseUrl');
+  const csrfToken = c.get('csrfToken');
+  const turnstileActive = c.get('turnstileActive');
+  const turnstileSiteKey = c.get('turnstileSiteKey');
 
   let posts: HomePostCard[] = [];
   let albums: HomeAlbumCard[] = [];
@@ -56,6 +60,10 @@ homeRoute.get('/', async (c) => {
       settings={settings}
       fontBaseUrl={fontBaseUrl}
       isAdmin={isAdmin}
+      adminUsername={adminUser?.username}
+      csrfToken={csrfToken}
+      turnstileActive={turnstileActive}
+      turnstileSiteKey={turnstileSiteKey}
       pageCss="home"
     >
       <HomePage settings={settings} posts={posts} albums={albums} />

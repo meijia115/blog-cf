@@ -1,0 +1,159 @@
+/* ============================================================================
+   Layer 4: Admin Dashboard（仪表盘 6 统计卡、4 快捷入口与对称双列面板）
+   严格零硬编码十六进制色值
+   ============================================================================ */
+
+.dash-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.95rem;
+  margin-bottom: 1.15rem;
+}
+
+.stat-card {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  text-decoration: none;
+  color: inherit;
+  transition: transform var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+.stat-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent-color);
+  box-shadow: var(--shadow-md);
+}
+
+.stat-icon {
+  width: 2.85rem;
+  height: 2.85rem;
+  border-radius: var(--radius-lg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.35rem;
+  flex-shrink: 0;
+}
+.stat-icon-red { background: var(--accent-tint); color: var(--accent-color); }
+.stat-icon-gold { background: var(--gold-tint); color: var(--gold-deep); }
+.stat-icon-ok { background: var(--ok-tint); color: var(--state-ok); }
+
+.stat-body { min-width: 0; }
+.stat-label { font-size: 0.8rem; color: var(--text-hint); }
+.stat-value { font-size: 1.55rem; font-weight: 700; color: var(--text-main); line-height: 1.25; }
+.stat-sub { font-size: 0.76rem; color: var(--text-muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* 4 枚快捷操作入口 */
+.dash-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.85rem;
+  margin-bottom: 1.25rem;
+}
+
+.quick-action-card {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.9rem 1rem;
+  border-radius: var(--radius-lg);
+  border: 1px dashed var(--line-color);
+  background: var(--paper-soft);
+  text-decoration: none;
+  color: var(--text-main);
+  transition: border-color var(--transition-fast), background var(--transition-fast);
+}
+.quick-action-card:hover {
+  border-color: var(--accent-color);
+  background: var(--paper-hover);
+}
+.quick-action-card i {
+  font-size: 1.35rem;
+  color: var(--accent-color);
+  flex-shrink: 0;
+}
+.quick-title { font-size: 0.9rem; font-weight: 700; color: var(--text-main); }
+.quick-sub { font-size: 0.75rem; color: var(--text-hint); margin-top: 2px; }
+
+/* 对称双列区 */
+.dash-two-col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.dash-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.dash-list-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.65rem 0;
+  border-bottom: 1px dashed var(--row-border);
+}
+.dash-list-item:last-child { border-bottom: none; padding-bottom: 0; }
+.dash-list-item:first-child { padding-top: 0; }
+
+.dash-item-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.dash-item-title {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dash-item-meta,
+.dash-item-excerpt {
+  font-size: 0.78rem;
+  color: var(--text-hint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dash-empty {
+  padding: 1.6rem 0.5rem;
+  text-align: center;
+  font-size: 0.86rem;
+  color: var(--text-hint);
+}
+
+.sys-info-list {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+.sys-info-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  padding-bottom: 0.48rem;
+  border-bottom: 1px dashed var(--row-border);
+  font-size: 0.84rem;
+}
+.sys-info-row:last-child { border-bottom: none; padding-bottom: 0; }
+.sys-info-row dt { color: var(--text-hint); flex-shrink: 0; }
+.sys-info-row dd { margin: 0; color: var(--text-main); text-align: right; }
+
+@media (max-width: 1024px) {
+  .dash-quick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 767px) {
+  .dash-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dash-quick-grid,
+  .dash-two-col { grid-template-columns: 1fr; }
+}

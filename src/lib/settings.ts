@@ -1,4 +1,5 @@
 import type { ModuleKey, SiteSettings } from '../types';
+import { utcNowSql } from './lunar';
 
 /** 瘦身后的默认站点设置（已剔除旧版孤儿配置 per_page / font_mode / font_cdn 与 SMTP 项） */
 export function defaultSettings(): SiteSettings {
@@ -88,6 +89,21 @@ export const MODULE_SUB_DEFAULTS: Record<Exclude<ModuleKey, 'home'>, string> = {
   todo: 'Focus & Reflections',
 };
 
+export const TIMEZONE_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
+  { value: 'Asia/Shanghai', label: '中国标准时间 (UTC+8) · Asia/Shanghai' },
+  { value: 'Asia/Hong_Kong', label: '香港时间 (UTC+8) · Asia/Hong_Kong' },
+  { value: 'Asia/Taipei', label: '台北时间 (UTC+8) · Asia/Taipei' },
+  { value: 'Asia/Singapore', label: '新加坡时间 (UTC+8) · Asia/Singapore' },
+  { value: 'Asia/Tokyo', label: '东京时间 (UTC+9) · Asia/Tokyo' },
+  { value: 'Asia/Seoul', label: '首尔时间 (UTC+9) · Asia/Seoul' },
+  { value: 'UTC', label: '协调世界时 (UTC+0) · UTC' },
+  { value: 'Europe/London', label: '伦敦时间 · Europe/London' },
+  { value: 'Europe/Berlin', label: '柏林时间 · Europe/Berlin' },
+  { value: 'America/New_York', label: '美东时间 · America/New_York' },
+  { value: 'America/Los_Angeles', label: '美西时间 · America/Los_Angeles' },
+  { value: 'Australia/Sydney', label: '悉尼时间 · Australia/Sydney' },
+];
+
 export function moduleName(settings: SiteSettings, key: ModuleKey): string {
   const custom = (settings[`nav_label_${key}`] || '').trim();
   return custom || MODULE_DEFAULTS[key];
@@ -111,6 +127,68 @@ export function pageTitle(settings: SiteSettings, subTitle?: string): string {
   return `${subTitle} - ${site}`;
 }
 
+export function isTurnstileActive(settings: SiteSettings): boolean {
+  return (
+    settings.turnstile_enabled === '1' &&
+    Boolean((settings.turnstile_site_key || '').trim()) &&
+    Boolean((settings.turnstile_secret_key || '').trim())
+  );
+}
+
+export function formatSiteDate(
+  rawSql: string | null | undefined,
+  settings: SiteSettings,
+  withTime = false
+): string {
+  if (!rawSql) return '';
+  const normalized = rawSql.includes('T') ? rawSql : rawSql.replace(' ', 'T') + 'Z';
+  const date = new Date(normalized);
+  if (Number.isNaN(date.getTime())) return String(rawSql);
+
+  const tz = settings.timezone || 'Asia/Shanghai';
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: tz,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: settings.time_format === 'g:i A',
+    }).formatToParts(date);
+
+    const map: Record<string, string> = {};
+    for (const p of parts) {
+      map[p.type] = p.value;
+    }
+
+    const y = map.year || '';
+    const m = map.month || '';
+    const d = map.day || '';
+    let dateStr = `${y}-${m}-${d}`;
+    if (settings.date_format === 'Y/m/d') {
+      dateStr = `${y}/${m}/${d}`;
+    } else if (settings.date_format === 'Y年n月j日') {
+      dateStr = `${y}年${Number(m)}月${Number(d)}日`;
+    } else if (settings.date_format === 'M j, Y') {
+      const mShort = new Intl.DateTimeFormat('en-US', { timeZone: tz, month: 'short' }).format(
+        date
+      );
+      dateStr = `${mShort} ${Number(d)}, ${y}`;
+    }
+
+    if (!withTime) return dateStr;
+    const hh = map.hour || '00';
+    const mm = map.minute || '00';
+    if (settings.time_format === 'g:i A') {
+      return `${dateStr} ${Number(hh)}:${mm} ${map.dayPeriod || ''}`.trim();
+    }
+    return `${dateStr} ${hh}:${mm}`;
+  } catch {
+    return withTime ? rawSql.slice(0, 16) : rawSql.slice(0, 10);
+  }
+}
+
 export async function loadSettings(
   db: D1Database
 ): Promise<{ settings: SiteSettings; dbReady: boolean }> {
@@ -127,4 +205,23 @@ export async function loadSettings(
   } catch {
     return { settings: merged, dbReady: false };
   }
+}
+
+export async function saveSettings(
+  db: D1Database,
+  pairs: Record<string, string>
+): Promise<void> {
+  const entries = Object.entries(pairs);
+  if (entries.length === 0) return;
+  const now = utcNowSql();
+  const stmts = entries.map(([name, value]) =>
+    db
+      .prepare(
+        `INSERT INTO settings (name, value, updated_at)
+         VALUES (?, ?, ?)
+         ON CONFLICT(name) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`
+      )
+      .bind(name, String(value ?? ''), now)
+  );
+  await db.batch(stmts);
 }

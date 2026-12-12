@@ -1,4 +1,4 @@
-export const APP_VERSION = '2.0.0-p1';
+export const APP_VERSION = '2.0.0-p2';
 
 export type ModuleKey =
   | 'home'
@@ -9,6 +9,26 @@ export type ModuleKey =
   | 'archive'
   | 'guestbook'
   | 'todo';
+
+export type AdminMenuKey =
+  | 'dashboard'
+  | 'posts'
+  | 'albums'
+  | 'drive'
+  | 'nav'
+  | 'comments'
+  | 'settings';
+
+export type StorageType = 'r2_native' | 's3' | 'openlist';
+
+export type BusinessKey = 'post' | 'album' | 'drive' | 'backup';
+
+export interface AdminUser {
+  id: number;
+  username: string;
+  token_version: number;
+  last_login_at: string | null;
+}
 
 export interface SiteSettings {
   blog_title: string;
@@ -87,6 +107,10 @@ export interface Variables {
   settings: SiteSettings;
   dbReady: boolean;
   isAdmin: boolean;
+  adminUser: AdminUser | null;
+  csrfToken: string;
+  turnstileActive: boolean;
+  turnstileSiteKey: string;
   fontBaseUrl: string;
 }
 
@@ -114,4 +138,68 @@ export interface HomeAlbumCard {
   cover_url: string;
   photo_count: number;
   category_name: string | null;
+}
+
+export interface StorageRow {
+  id: number;
+  name: string;
+  type: StorageType;
+  config: string;
+  root: string;
+  status: number;
+  remark: string;
+  token_enc: string;
+  token_expires_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface StoragePublicView {
+  id: number;
+  name: string;
+  type: StorageType;
+  root: string;
+  status: number;
+  remark: string;
+  config: Record<string, string | boolean>;
+  bindings: BusinessKey[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface StorageBindingRow {
+  business: BusinessKey;
+  storage_id: number;
+  root: string;
+}
+
+export interface StorageEntry {
+  name: string;
+  path: string;
+  is_dir: boolean;
+  size: number;
+  modified: string;
+}
+
+export interface StorageListResult {
+  path: string;
+  dirs: StorageEntry[];
+  files: StorageEntry[];
+}
+
+export interface StorageTestResult {
+  ok: boolean;
+  message: string;
+}
+
+export interface BackupRow {
+  id: number;
+  file: string;
+  size: number;
+  storage_id: number | null;
+  path: string;
+  type: string;
+  status: string;
+  message: string;
+  created_at: string;
 }

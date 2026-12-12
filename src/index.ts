@@ -1,18 +1,27 @@
 import { Hono } from 'hono';
 import { APP_VERSION, type AppEnv, type Bindings } from './types';
 import { ensureBootstrapped } from './lib/bootstrap';
-import { loadSettings, normalizeFontBaseUrl } from './lib/settings';
+import { defaultSettings, loadSettings, normalizeFontBaseUrl } from './lib/settings';
+import { resolveAuthMiddleware } from './lib/auth';
 import { renderSealSvg } from './lib/seal';
 import { homeRoute } from './routes/front/home';
+import { adminRoute } from './routes/admin/index';
+import { authApiRoute } from './routes/api/auth';
+import { settingsApiRoute } from './routes/api/settings';
+import { storageApiRoute } from './routes/api/storage';
 import { renderNotFoundPage } from './views/front/not-found';
 
 const app = new Hono<AppEnv>();
 
-/** 1. 全局安全响应头中间件（零第三方 CDN，仅允许自身与已配置的自定义字体域名） */
+/** 1. 全局安全响应头中间件（零第三方 CDN；仅当启用 Turnstile 时动态放行 challenges.cloudflare.com） */
 app.use('*', async (c, next) => {
   const fontBaseUrl = normalizeFontBaseUrl(c.env.FONT_BASE_URL);
   c.set('fontBaseUrl', fontBaseUrl);
   c.set('isAdmin', false);
+  c.set('adminUser', null);
+  c.set('csrfToken', '');
+  c.set('turnstileActive', false);
+  c.set('turnstileSiteKey', '');
 
   await next();
 
@@ -25,15 +34,24 @@ app.use('*', async (c, next) => {
     }
   }
 
-  const styleSrc = fontOrigin ? `'self' ${fontOrigin}` : `'self'`;
-  const fontSrc = fontOrigin ? `'self' data: ${fontOrigin}` : `'self' data:`;
+  const turnstileActive = c.get('turnstileActive');
+  const scriptSrc = turnstileActive
+    ? "'self' https://challenges.cloudflare.com"
+    : "'self'";
+  const frameSrc = turnstileActive
+    ? "'self' https://challenges.cloudflare.com"
+    : "'self'";
+  const styleSrc = fontOrigin ? `'self' ${fontOrigin}` : "'self'";
+  const fontSrc = fontOrigin ? `'self' data: ${fontOrigin}` : "'self' data:";
+
   const csp = [
     "default-src 'self'",
-    "script-src 'self'",
+    `script-src ${scriptSrc}`,
     `style-src ${styleSrc}`,
     `font-src ${fontSrc}`,
     "img-src 'self' data: blob: https:",
     "connect-src 'self'",
+    `frame-src ${frameSrc}`,
     "frame-ancestors 'self'",
     "base-uri 'self'",
     "form-action 'self'",
@@ -54,14 +72,16 @@ app.use('*', async (c, next) => {
     c.set('settings', settings);
     c.set('dbReady', dbReady);
   } else {
-    const { defaultSettings } = await import('./lib/settings');
     c.set('settings', defaultSettings());
     c.set('dbReady', false);
   }
   await next();
 });
 
-/** 3. 朱砂阳文印站点图标 */
+/** 3. 无状态加密 Cookie 鉴权与 CSRF 中间件 */
+app.use('*', resolveAuthMiddleware);
+
+/** 4. 朱砂阳文印站点图标 */
 app.get('/favicon.svg', (c) => {
   const settings = c.get('settings');
   const svg = renderSealSvg(settings.site_seal_text);
@@ -71,7 +91,7 @@ app.get('/favicon.svg', (c) => {
   });
 });
 
-/** 4. 轻量自检接口（仅返回就绪状态与版本号，不泄露任何敏感信息） */
+/** 5. 轻量自检接口（仅返回就绪状态与版本号，不泄露任何敏感信息） */
 app.get('/health', async (c) => {
   const dbReady = c.get('dbReady');
   let adminInitialized = false;
@@ -93,18 +113,28 @@ app.get('/health', async (c) => {
   });
 });
 
-/** 5. 首页路由 */
+/** 6. API 与页面路由挂载 */
+app.route('/api/auth', authApiRoute);
+app.route('/api/admin/settings', settingsApiRoute);
+app.route('/api/admin/storage', storageApiRoute);
+app.route('/admin', adminRoute);
 app.route('/', homeRoute);
 
-/** 6. 古风 404 兜底 */
+/** 7. 古风 404 兜底 */
 app.notFound((c) => {
-  const settings = c.get('settings');
-  const fontBaseUrl = c.get('fontBaseUrl');
-  const isAdmin = c.get('isAdmin');
-  return c.html(renderNotFoundPage(settings, fontBaseUrl, isAdmin), 404);
+  return c.html(
+    renderNotFoundPage(c.get('settings'), c.get('fontBaseUrl'), {
+      isAdmin: c.get('isAdmin'),
+      adminUsername: c.get('adminUser')?.username,
+      csrfToken: c.get('csrfToken'),
+      turnstileActive: c.get('turnstileActive'),
+      turnstileSiteKey: c.get('turnstileSiteKey'),
+    }),
+    404
+  );
 });
 
-/** 7. 导出 Worker fetch 与 Cron 定时任务占位入口（阶段 6 实现全库 JSON 备份） */
+/** 8. 导出 Worker fetch 与 Cron 定时任务占位入口（阶段 6 实现全库 JSON 备份） */
 export default {
   fetch: app.fetch,
   async scheduled(_controller: ScheduledController, env: Bindings, _ctx: ExecutionContext) {

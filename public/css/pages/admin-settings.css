@@ -1,0 +1,220 @@
+/* ============================================================================
+   Layer 4: Admin Settings（系统设置 6 页签、印章预览、4 业务绑定与存储空间卡）
+   严格零硬编码十六进制色值
+   ============================================================================ */
+
+.settings-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+}
+
+.section-heading {
+  margin: 0 0 0.85rem;
+  font-size: 1.04rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.sub-heading {
+  margin: 0 0 0.4rem;
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.section-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.45rem;
+}
+.section-head-row .section-heading { margin-bottom: 0; }
+
+.settings-divider {
+  height: 1px;
+  border-top: 1px dashed var(--line-color);
+  margin: 1.25rem 0;
+}
+
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.65rem;
+  margin-top: 1rem;
+  padding-top: 0.9rem;
+  border-top: 1px dashed var(--row-border);
+}
+
+/* 印章实时预览 */
+.seal-preview-row {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  flex-wrap: wrap;
+}
+.seal-char-input {
+  width: 4.5rem;
+  text-align: center;
+  font-family: var(--font-serif);
+  font-weight: 700;
+}
+.seal-live-box {
+  width: 2.35rem;
+  height: 2.35rem;
+  border-radius: var(--radius-lg);
+  background: var(--accent-color);
+  color: var(--paper-color);
+  border: 2px solid var(--paper-color);
+  outline: 1px solid var(--accent-color);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-serif);
+  font-size: 1.15rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+/* 导航菜单称谓网格 */
+.nav-label-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem 1rem;
+}
+.nav-label-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.55rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px dashed var(--row-border);
+  border-radius: var(--radius-md);
+  background: var(--paper-soft);
+}
+.nav-label-row .form-group { margin-bottom: 0; }
+
+/* 4 大业务绑定卡片 */
+.binding-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.95rem;
+}
+.binding-card {
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--line-color);
+  border-radius: var(--radius-lg);
+  background: var(--paper-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+.binding-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+.binding-title { margin: 0; font-size: 0.96rem; font-weight: 700; color: var(--text-main); }
+.binding-desc { margin: 3px 0 0; font-size: 0.78rem; color: var(--text-hint); line-height: 1.5; }
+.binding-form-row { display: flex; flex-direction: column; gap: 0.55rem; }
+.binding-form-row .form-group { margin-bottom: 0; }
+.input-with-btn { display: flex; gap: 6px; align-items: stretch; }
+.input-with-btn .form-input { flex: 1; min-width: 0; }
+.binding-actions { display: flex; justify-content: flex-end; margin-top: 0.2rem; }
+
+/* 存储空间列表卡 */
+.storage-card-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+.storage-item-card {
+  padding: 1rem 1.15rem;
+  border: 1px solid var(--line-color);
+  border-radius: var(--radius-lg);
+  background: var(--paper-card);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.storage-item-card.is-disabled { opacity: 0.72; }
+.storage-item-info { min-width: 0; flex: 1; }
+.storage-item-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-bottom: 0.35rem;
+}
+.storage-item-name { margin: 0; font-size: 1rem; font-weight: 700; color: var(--text-main); }
+.storage-item-meta {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--text-hint);
+  line-height: 1.6;
+  word-break: break-all;
+}
+.storage-item-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  flex-shrink: 0;
+}
+
+/* S3 预设标签条与测试连接反馈 */
+.preset-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 0.55rem;
+}
+.preset-label { font-size: 0.8rem; color: var(--text-hint); }
+.preset-chip {
+  padding: 3px 9px;
+  border: 1px solid var(--line-color);
+  border-radius: var(--radius-pill);
+  background: var(--paper-soft);
+  color: var(--text-muted);
+  font-family: var(--font-hand);
+  font-size: 0.76rem;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+.preset-chip:hover,
+.preset-chip.active {
+  border-color: var(--accent-color);
+  color: var(--accent-color);
+  background: var(--accent-tint);
+}
+
+.test-result {
+  margin-top: 0.65rem;
+  padding: 9px 12px;
+  border-radius: var(--radius-md);
+  font-family: var(--font-hand);
+  font-size: 0.84rem;
+  line-height: 1.55;
+}
+.test-result.is-ok {
+  background: var(--ok-tint);
+  border: 1px solid var(--ok-border-soft);
+  color: var(--state-ok);
+}
+.test-result.is-err {
+  background: var(--danger-tint);
+  border: 1px solid var(--danger-border-soft);
+  color: var(--danger-text);
+}
+
+@media (max-width: 900px) {
+  .nav-label-grid,
+  .binding-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+  .nav-label-row { grid-template-columns: 1fr; }
+}

@@ -1,6 +1,6 @@
 {
   "name": "suiyue-blog-cf",
-  "version": "2.0.0-phase1",
+  "version": "2.0.0-phase2",
   "private": true,
   "type": "module",
   "scripts": {

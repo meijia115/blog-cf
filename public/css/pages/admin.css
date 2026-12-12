@@ -1,0 +1,204 @@
+/* ============================================================================
+   Layer 4: Admin Base（后台骨架、卡片、导航徽章、页签与占位视图）
+   严格零硬编码十六进制色值，全部引用 01-tokens.css 令牌
+   ============================================================================ */
+
+.admin-main {
+  padding: 2rem 2.5rem 3.5rem;
+}
+
+.admin-page-inner {
+  max-width: 1040px;
+  margin: 0 auto;
+}
+
+/* 后台书脊特殊项：未读徽章与收起私印按钮 */
+.nav-link-btn {
+  width: 100%;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+}
+
+.nav-link-logout {
+  color: var(--spine-admin-link);
+}
+.nav-link-logout:hover {
+  color: var(--spine-admin-hover);
+  background: var(--spine-hover-bg);
+}
+
+.nav-badge {
+  margin-left: auto;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  background: var(--seal);
+  color: var(--paper-white);
+  font-family: var(--font-hand);
+  font-size: 0.7rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+/* 宣纸后台卡片 */
+.admin-card {
+  background: var(--paper-surface);
+  border: 1px solid var(--line-color);
+  border-radius: var(--radius-lg);
+  padding: 1.25rem 1.4rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-bottom: 0.75rem;
+  margin-bottom: 0.9rem;
+  border-bottom: 1px dashed var(--row-border);
+}
+
+.card-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-main);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.card-title i { color: var(--accent-color); font-size: 1.08rem; }
+
+.card-more {
+  font-size: 0.8rem;
+  color: var(--text-hint);
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.card-more:hover { color: var(--accent-color); }
+
+/* 顶层页签栏与二级页签栏 */
+.tab-bar {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--line-color);
+  margin-bottom: 1.25rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tab-bar::-webkit-scrollbar { display: none; }
+
+.tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 16px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--font-serif);
+  font-size: 0.9rem;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: color var(--transition-fast), border-color var(--transition-fast);
+}
+.tab-btn:hover { color: var(--accent-color); }
+.tab-btn.active {
+  color: var(--accent-color);
+  border-bottom-color: var(--accent-color);
+  font-weight: 700;
+}
+
+.tab-panel { display: none; }
+.tab-panel.active { display: block; }
+
+.sub-tab-bar {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--line-color);
+  margin-bottom: 1rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.sub-tab-bar::-webkit-scrollbar { display: none; }
+
+.sub-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--font-serif);
+  font-size: 0.86rem;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: color var(--transition-fast), border-color var(--transition-fast);
+}
+.sub-tab-btn:hover { color: var(--accent-color); }
+.sub-tab-btn.active {
+  color: var(--accent-color);
+  border-bottom-color: var(--accent-color);
+  font-weight: 700;
+}
+
+.sub-tab-panel { display: none; }
+.sub-tab-panel.active { display: block; }
+
+.admin-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+.toolbar-hint { margin: 0; font-size: 0.82rem; color: var(--text-hint); }
+
+/* 阶段 3～5 后台占位卡 */
+.placeholder-card {
+  text-align: center;
+  padding: 3rem 1.75rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.85rem;
+}
+.placeholder-seal {
+  width: 3.2rem;
+  height: 3.2rem;
+  border: 2px solid var(--accent-color);
+  border-radius: var(--radius-lg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-serif);
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--accent-color);
+  background: var(--accent-tint-soft);
+}
+.placeholder-title { margin: 0; font-size: 1.22rem; color: var(--text-main); }
+.placeholder-desc { margin: 0; max-width: 520px; font-size: 0.9rem; color: var(--text-muted); line-height: 1.7; }
+.placeholder-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.65rem; margin-top: 0.5rem; }
+
+@media (max-width: 767px) {
+  .admin-main { padding: 1.25rem 1rem 2.5rem; }
+  .admin-card { padding: 1rem; }
+}
